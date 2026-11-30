@@ -186,7 +186,8 @@ def claude_tools():
     failed = [n for n, s in zip(names, states) if 'enabled' not in s and 'disabled' not in s]
     plist = DEV / 'vibe-study' / 'tools' / '플러그인-설치.ps1'
     ptext = plist.read_text(encoding='utf-8-sig') if plist.exists() else ''
-    off_list = [n for n, s in zip(names, states) if 'enabled' in s and n.split('@')[0] not in ptext]
+    # @builtin 은 클로드 코드에 딸려 오는 기본 플러그인 — 설치 목록에 없는 것이 정상이라 뺀다 (2026-11-30 사무실 5개 · 집 2개 헛경보)
+    off_list = [n for n, s in zip(names, states) if 'enabled' in s and not n.endswith('@builtin') and n.split('@')[0] not in ptext]
     row('클로드', '플러그인', '문제' if failed else '정상',
         f'켜짐 {sum("enabled" in s for s in states)} · 꺼짐 {sum("disabled" in s for s in states)}' + (f' · 이상: {failed}' if failed else ''))
     if off_list:
