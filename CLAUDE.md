@@ -154,28 +154,7 @@ gws auth login --scopes https://www.googleapis.com/auth/drive,https://www.google
 
 ## 파일
 
-한 줄씩만 적는다. **파일을 고치기 전에 `docs/클로드-참고.md` 의 "파일" 절에서 그 파일 설명을 읽는다** — 설계서 경로 · 사장님 결정 · 겪은 함정이 거기 있다.
-
-```
-index.html · css/style.css · js/main.js        사이트 한 장(홈·소개·서비스·갤러리·문의) · :root 토큰 · 메뉴·탭·라이트박스
-sije-quote.html · event-quote.html             시제 견적서 · 행사 견적서
-sije-worksheet.html · statement.html           작업지시서(내부용) · 거래명세서
-staff-pay.html                                 알바비 지급내역서(내부용 — 사무실 직원에게 "이대로 이체")
-daily-schedule.html                            직원용 일일 일정표(사장님이 채워 단톡방에 사진 카드)
-today.html                                     직원용 고정 링크 '푸드벨 일정'(today.html#암호, 로그인 없음)
-card.html · foodbell.vcf                       사장님 전자명함(foodbell.kr/card.html, 로그인 없음) · '연락처에 저장' 파일
-sije-list · sije-sheet · sije-print · sije-view (.html)   시제행사 목록 · 내역서 · 인쇄 전용 · 담당자 보기
-js/docs/ · css/docs.css                        서류 공통 부품(로그인 · 목록 · 저장 · 서류 잇기)
-css/sije-sheet.css · js/sije/                  내역서 모양 · 동작 · 웹 저장소 연결
-firestore.rules · firebase.json · .firebaserc  저장소 보안 규칙
-vercel.json · api/read-note.js · package.json  구글 로그인 넘김 · 일정표 '사진으로 채우기' 서버 기능
-tools/sije_web/                                옮기기 · PDF · 백업 · 캘린더 · 직원 내역서 · 인쇄 · 허락 목록 프로그램과 시험
-휴대폰캡처.py · 서류최종점검.py                 390px 캡처 · 서류를 채운 화면 · 보낸 사진 · 인쇄 점검
-images/ · images/stamp.png                     실제 상차림 사진 · 견적서·거래명세서 (인) 자리 도장
-manifest-*.webmanifest · icons/ · 아이콘-*.ico  휴대폰 홈 화면 앱 정보 · PC 바탕화면 아이콘
-design/ · design/renewal/                      디자인 시스템 · 새단장 캔버스
-시작.bat · 저장.bat                             바탕화면 아이콘이 실행하는 작업 흐름
-```
+파일 목록은 여기 적지 않는다 — 폴더는 직접 읽고, 어느 파일이 어느 서류인지는 `docs/클로드-참고.md` 의 "파일" 절에 있다(2026-12-01 앤트로픽 모범사례대로 뺌). **파일을 고치기 전에 그 절에서 그 파일 설명을 읽는다** — 설계서 경로 · 사장님 결정 · 겪은 함정이 거기 있다.
 
 **고칠 때 늘 지킬 것**
 
