@@ -143,7 +143,7 @@ table.quote td.n[data-label="수량"]{width:1%}
 @media (max-width:420px){ .sum-total{padding-left:13px; padding-right:13px} .sum-total .lab{letter-spacing:.1em} .sum-total .val{font-size:23px} }
 .sum-total .val em{font-style:normal; font-size:16px; font-weight:var(--w-medium); margin-left:3px}
 .sum-total .val:has([data-k="total"]:empty) em{display:none}
-.sum-note{margin:9px 0 0; font-size:14px; font-weight:var(--w-medium); color:var(--ink-mute); line-height:1.55}
+.sum-note{margin:9px 0 0; font-size:14px; font-weight:var(--w-medium); color:var(--ink-mute); line-height:1.55; word-break:keep-all; overflow-wrap:anywhere}
 /* 공급자 이름 + 도장 (합계 왼쪽, 좁은 화면에서는 합계 아래) */
 .issuer{font-family:var(--serif); color:var(--ink); line-height:1.6; padding:18px 0 20px 2px}
 .issuer .biz{font-weight:var(--w-bold); font-size:17px; letter-spacing:.04em; margin-right:10px}
@@ -151,6 +151,7 @@ table.quote td.n[data-label="수량"]{width:1%}
 .issuer .in{position:relative; display:inline-block; margin-left:8px; color:var(--ink-mute)}
 .issuer .stamp{position:absolute; left:50%; top:50%; width:58px; height:58px; margin:-29px 0 0 -29px; transform:rotate(-3deg); pointer-events:none}
 @media (max-width:620px){ .issuer{order:1} }
+@media (max-width:359px){ .issuer .rep{display:block; margin-top:20px} }   /* 아주 좁은 폰: '대표 …(인)' 줄을 아래로 띄운다 — 도장이 윗줄 상호 글자를 덮지 않게 */
 body.editing [data-k="supply"]{min-width:5em; display:inline-block; text-align:right}
 body.editing [data-k="supply"]:empty::before{content:"금액 입력"; color:var(--ink-mute); font-size:.82em; font-weight:var(--w-normal)}
 body.editing [data-k="perhead"]{min-width:3.5em; display:inline-block}
