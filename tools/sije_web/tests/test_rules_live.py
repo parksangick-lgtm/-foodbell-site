@@ -200,14 +200,15 @@ def marks_of(test_db, key):
 
 
 def drop_marks(test_db, key):
-    """그 게시판의 확인 기록을 관리자 열쇠로 지운다 — 저장소는 게시판을 지워도 아래 묶음(marks)을 같이 지우지 않는다."""
-    for s in test_db.collection('share').document(key).collection('marks').stream():
-        s.reference.delete()
+    """그 게시판의 확인 기록 · 열어본 기록을 관리자 열쇠로 지운다 — 저장소는 게시판을 지워도 아래 묶음(marks · opens)을 같이 지우지 않는다."""
+    for col in ('marks', 'opens'):
+        for s in test_db.collection('share').document(key).collection(col).stream():
+            s.reference.delete()
 
 
 @pytest.fixture
 def board(test_db):
-    """시험용 게시판 한 장 — 이름(암호)은 시험마다 새로, 끝나면 확인 기록(marks)까지 지운다."""
+    """시험용 게시판 한 장 — 이름(암호)은 시험마다 새로, 끝나면 확인 기록(marks) · 열어본 기록(opens)까지 지운다."""
     key = 'rules-' + uuid.uuid4().hex[:8]
     ref = test_db.collection('share').document(key)
     ref.set({'entries': {}})
@@ -367,3 +368,89 @@ def test_marks_readable_without_login(base, mark_board, test_db):
     assert listed.status_code == 200, listed.text                                      # 목록도 되고
     assert [d['name'].rsplit('/', 1)[1] for d in listed.json().get('documents', [])] == [doc]
     assert call('GET', mark_url(base, mark_board, doc)).status_code == 200            # 한 장도 된다
+
+
+# ---------- 직원 열어본 기록 (share/{key}/opens — today.html 이 일정표를 띄울 때, 설계 2026-11-30 5절) ----------
+
+DEV = 'devTest1234'   # 가짜 휴대폰표 — 영문 · 숫자 · _ - 8~40자
+
+
+def opens_of(test_db, key):
+    """그 게시판의 열어본 기록 전부(관리자 열쇠) — {문서 이름: 칸}."""
+    return {s.id: s.to_dict() for s in test_db.collection('share').document(key).collection('opens').stream()}
+
+
+def put_open(base, key, sid, dev, name, token=None, *, doc=None, extra=None, phone_time=False):
+    """열어본 기록 한 장을 쓴다 — 화면의 markOpen 과 같은 모양: 문서 이름 sid~dev, 칸 sid · dev · name · at(서버 시각)."""
+    doc = doc or f'{sid}~{dev}'
+    fields = {'sid': {'stringValue': sid}, 'dev': {'stringValue': dev}, 'name': {'stringValue': name}, **(extra or {})}
+    path = base.split('/v1/', 1)[1]
+    write = {'update': {'name': f'{path}/share/{key}/opens/{doc}', 'fields': fields}}
+    if phone_time:
+        fields['at'] = {'timestampValue': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')}
+    else:
+        write['updateTransforms'] = [{'fieldPath': 'at', 'setToServerValue': 'REQUEST_TIME'}]
+    return call('POST', f'{base}:commit', token, json={'writes': [write]})
+
+
+def open_url(base, key, doc):
+    return f'{base}/share/{key}/opens/{quote(doc)}'
+
+
+@pytest.mark.parametrize('name', ['', NAMES[0]])
+def test_open_signed_out_blank_or_listed_name(base, mark_board, test_db, name):
+    r = put_open(base, mark_board, SID, DEV, name)
+    assert r.status_code == 200, r.text
+    saved = opens_of(test_db, mark_board)
+    assert list(saved) == [f'{SID}~{DEV}']
+    assert set(saved[f'{SID}~{DEV}']) == {'sid', 'dev', 'name', 'at'} and saved[f'{SID}~{DEV}']['name'] == name
+
+
+def test_open_rewrite_same_doc_allowed(base, mark_board, test_db):
+    """다시 볼 때 · 이름 단추를 누른 뒤 — 같은 문서를 서버 시각 · 이름으로 덮어쓴다 (update)."""
+    doc = f'{SID}~{DEV}'
+    assert put_open(base, mark_board, SID, DEV, '').status_code == 200
+    first = opens_of(test_db, mark_board)[doc]['at']
+    r = put_open(base, mark_board, SID, DEV, NAMES[1])
+    assert r.status_code == 200, r.text
+    saved = opens_of(test_db, mark_board)[doc]
+    assert saved['name'] == NAMES[1] and saved['at'] >= first
+
+
+DENIED_OPENS = {
+    '목록에 없는 이름': dict(name='가짜병'),
+    '다른 칸이 더 있음': dict(extra={'memo': {'stringValue': '몰래'}}),
+    '휴대폰 시각': dict(phone_time=True),
+    '문서 이름과 칸 다름': dict(doc=f'{SID}~devOther9999'),
+    '없는 게시판': dict(no_board=True),
+    '게시판에 없는 일정표': dict(sid='docother'),
+    '휴대폰표 모양 틀림': dict(dev='짧음'),
+}
+
+
+@pytest.mark.parametrize('case', list(DENIED_OPENS))
+def test_open_denied_signed_out(base, mark_board, test_db, case):
+    kw = dict(DENIED_OPENS[case])
+    key = 'rules-' + uuid.uuid4().hex[:8] if kw.pop('no_board', False) else mark_board
+    try:
+        r = put_open(base, key, kw.pop('sid', SID), kw.pop('dev', DEV), kw.pop('name', ''), **kw)
+        assert r.status_code == 403, r.text
+        assert opens_of(test_db, key) == {}
+    finally:
+        if key != mark_board:
+            drop_marks(test_db, key)
+
+
+def test_open_read_and_delete_only_owner(base, mark_board, test_db, id_token):
+    doc = f'{SID}~{DEV}'
+    assert put_open(base, mark_board, SID, DEV, '').status_code == 200
+    assert call('GET', f'{base}/share/{mark_board}/opens').status_code == 403          # 로그인 없으면 목록도
+    assert call('GET', open_url(base, mark_board, doc)).status_code == 403             # 한 장도 막히고
+    assert call('DELETE', open_url(base, mark_board, doc)).status_code == 403          # 지우기도 막힌다
+    owner = id_token(ALLOWED, allowed=True)
+    listed = call('GET', f'{base}/share/{mark_board}/opens', owner)
+    assert listed.status_code == 200, listed.text                                      # 사장님은 읽고 (대조)
+    assert [d['name'].rsplit('/', 1)[1] for d in listed.json().get('documents', [])] == [doc]
+    r = call('DELETE', open_url(base, mark_board, doc), owner)
+    assert r.status_code == 200, r.text                                                # 지운다
+    assert opens_of(test_db, mark_board) == {}

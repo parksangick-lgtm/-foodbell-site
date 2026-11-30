@@ -955,7 +955,22 @@ is already a zip of `<name>/…` — and lists any files the upload leaves
 out on purpose, which the reconciliation (Step 1) then excepts. (Observed:
 three skills' account copies sat four weeks behind masters whose local
 installs had all landed, so phone sessions ran rules already fixed on
-every machine.)
+every machine.) The delivery message names where to upload as well as
+the file: the click path as last observed, dated and labelled as UI that
+drifts, preferring the host's in-place "upload new version" action on the
+existing skill over delete-and-reupload, which loses the enable state and
+any sharing. A generic upload entry on the same page may expect a
+different package format. When the user's screen contradicts the path or
+the vendor's documentation, the screen wins — ask for it before a second
+guess. After the user reports the upload, do not diff the mirror at once:
+poll its SKILL.md mtime for up to ~10 minutes (observed lag ~4.5 min),
+with an untouched skill's mirror as the control, then diff against the
+master — line endings ignored — before the reconciliation drops the
+entry. An immediate diff reads "not uploaded" while the mirror is merely
+lagging. (Observed: a delivery that named only the zip drew "where do I
+upload this?"; the hosted UI had been renamed since its documentation,
+the obvious upload button expected a plugin package, and four screenshot
+round-trips found the per-skill "upload new version" item.)
 
 **Staging manifest.** Every delivery appends one entry to
 `[workspace folder]/skill-updates/PENDING.md`: the skill, the date

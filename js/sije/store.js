@@ -229,14 +229,18 @@ export async function publishShare(id, entry) {
 
 // 지난 칸을 치울 때 게시판에 없는 일정표의 직원 확인 기록도 지운다(사장님 2026-11-06 '지난 것은 삭제') — 직원 화면이
 // 열 때마다 기록 전부를 받으므로 쌓이지 않게. 못 지우면 다음에 지난 칸을 치울 때 다시 지운다.
+// 열어본 기록(opens)도 같은 기준으로 지운다(2026-11-30 설계 6절 '예전처럼') — 한쪽을 못 읽어도 다른 쪽은 지운다.
 async function dropOldMarks(key, keep) {
-  const marks = await fs.getDocs(fs.collection(db, 'share', key, 'marks'));
-  await Promise.all(marks.docs.filter((m) => !keep.has(m.data().sid)).map((m) => fs.deleteDoc(m.ref)));
+  await Promise.all(['marks', 'opens'].map(async (c) => {
+    const snap = await fs.getDocs(fs.collection(db, 'share', key, c));
+    await Promise.all(snap.docs.filter((m) => !keep.has(m.data().sid)).map((m) => fs.deleteDoc(m.ref)));
+  }));
 }
 
-// 직원 확인 (2026-11-05 설계 3-4) — 게시판의 이 일정표 한 장(at · names)과 확인 기록 중 이 일정표 것을 바로 읽어
-// cb({ at, names, marks: [{ name, at }] }) (시각은 ms 숫자), 게시판에 그 한 장이 없으면 cb(null). 암호가 없으면 부르지 않는다(게시판을 안 만든 상태 — 오류 아님).
-// 못 읽으면(암호 · 게시판 한 장 · 확인 기록 중 어느 것이든 오류) onError(e) 를 한 번 부르고 그 뒤로는 cb 를 부르지 않는다 —
+// 직원 확인 (2026-11-05 설계 3-4) — 게시판의 이 일정표 한 장(at · names)과 확인 기록 · 열어본 기록(2026-11-30 설계 4절) 중 이 일정표 것을 바로 읽어
+// 셋 다 받은 뒤 cb({ at, names, marks: [{ name, at }], opens: [{ dev, name, at }] }) (시각은 ms 숫자), 게시판에 그 한 장이 없으면 cb(null).
+// 암호가 없으면 부르지 않는다(게시판을 안 만든 상태 — 오류 아님).
+// 못 읽으면(암호 · 게시판 한 장 · 확인 기록 · 열어본 기록 중 어느 것이든 오류) onError(e) 를 한 번 부르고 그 뒤로는 cb 를 부르지 않는다 —
 // 전에는 오류를 삼켜 사장님 화면의 확인 줄이 조용히 사라졌다(11-05 '작동 안 돼', 기록장 #121 · 2026-11-18 보완 4번).
 // 게시판은 서버 시각 대기 중인 at 도 '지금' 으로 친다 — 사장님이 방금 고친 것이 바로 '고친 뒤 안 봄' 으로 보이게.
 // 돌려주는 함수를 부르면 끊는다.
@@ -246,7 +250,10 @@ export function watchConfirm(id, cb, onError = () => {}) {
   let failed = false;
   let entry;   // 약속: 아직 못 받음 = undefined, 없음 = null
   let marks;
-  const send = () => { if (!failed && entry !== undefined && marks !== undefined) cb(entry && { ...entry, marks }); };
+  let opens;
+  const send = () => {
+    if (!failed && entry !== undefined && marks !== undefined && opens !== undefined) cb(entry && { ...entry, marks, opens });
+  };
   const fail = (e) => { if (off || failed) return; failed = true; onError(e); };
   const ms = (t) => (t ? t.toMillis() : null);
   readShareKey().then((key) => {
@@ -258,6 +265,10 @@ export function watchConfirm(id, cb, onError = () => {}) {
     }, fail));
     stops.push(fs.onSnapshot(fs.query(fs.collection(db, 'share', key, 'marks'), fs.where('sid', '==', id)), (snap) => {
       marks = snap.docs.map((d) => ({ name: d.data().name, at: ms(d.data().at) }));
+      send();
+    }, fail));
+    stops.push(fs.onSnapshot(fs.query(fs.collection(db, 'share', key, 'opens'), fs.where('sid', '==', id)), (snap) => {
+      opens = snap.docs.map((d) => ({ dev: d.data().dev, name: d.data().name, at: ms(d.data().at) }));
       send();
     }, fail));
   }).catch(fail);

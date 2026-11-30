@@ -163,7 +163,7 @@ def sac_state():
 def claude_tools():
     exes = glob.glob(str(HOME / '.vscode' / 'extensions' / 'anthropic.claude-code-*-win32-x64' / 'resources' / 'native-binary' / 'claude.exe'))
     ver = lambda p: tuple(int(x) for x in re.search(r'claude-code-(\d+)\.(\d+)\.(\d+)', p).groups())
-    exe = shutil.which('claude') or (max(exes, key=ver) if exes else None)   # 보통 PATH 에 없다 — VS Code 확장 안의 것을 쓴다
+    exe = max(exes, key=ver) if exes else shutil.which('claude')   # 확장 안 가장 새 것 먼저 — PATH 의 claude 는 옛 npm 판(수백 바이트 claude.CMD)일 수 있다 (기록장 #144)
     if not exe:
         row('클로드', '연결 도구(MCP)', '확인', 'claude 실행 파일을 못 찾음 — VS Code 확장이 없나?')
         return

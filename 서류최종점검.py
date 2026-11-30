@@ -1,4 +1,4 @@
-"""서류 최종 점검 — 서류 여섯 가지를 휴대폰 폭(390px)에서 가짜 내용으로 채워
+"""서류 최종 점검 — 서류 여섯 가지를 휴대폰 폭(기본 390px, --width 로 고름)에서 가짜 내용으로 채워
 ① 편집 화면 ② 보기 화면(넘침 재기) ③ '파일로 저장' 사진 ④ A4 인쇄(PDF)를 만들고, 서류마다 한 장짜리 모아보기를 만든다.
 
 왜 필요한가
@@ -10,13 +10,14 @@
   시험 열쇠(C:\\foodbell-keys\\sije-test-admin.json)가 있어야 돈다. 손님 정보는 전부 가짜.
 - 서류 시험(pytest)과 같이 돌리지 않는다 — 시험의 no_daily 가 시험 프로젝트의 일정표를 지운다.
 - 결과는 작업 폴더 밖(임시 폴더)에 둔다. 작업 폴더에 두면 자동 저장으로 foodbell.kr 에 공개된다.
-- 화면 폭을 되읽어 390 이 아니면 '측정 실패'. 숫자(넘침 · 사진 장수 · 쪽수)가 맞아도 모아보기 사진은 눈으로 본다.
+- 화면 폭을 되읽어 고른 폭이 아니면 '측정 실패'. 숫자(넘침 · 사진 장수 · 쪽수)가 맞아도 모아보기 사진은 눈으로 본다.
 
 쓰는 법
 -------
     python -m http.server 8123                  (미리보기 서버 — 다른 창에서)
     python -X utf8 서류최종점검.py               여섯 가지 모두 (3분쯤)
     python -X utf8 서류최종점검.py staff-pay.html   고른 것만
+    python -X utf8 서류최종점검.py --width 320   폭 고르기 (기본 390 · 사장님 휴대폰은 약 320)
 
 종료 코드: 0 = 넘침 · 화면 오류 없음 / 1 = 넘침 · 화면 오류 · 측정 실패 · 서버 꺼짐 · 열쇠 없음
 """
@@ -89,9 +90,14 @@ def sheet(out, name, cols, font):
     return path
 
 
+step = ""   # check() 가 지금 하는 단계 — 막히면 오류 줄에 '멈춘 곳' 으로 찍는다 (기록장 #148)
+
+
 def check(b, cap, login, out, name, font):
+    global step
     import pymupdf
     stem = name.split(".")[0]
+    step, login.step = "새 서류 열기", ""
     ctx, pg = cap.new_page(b)
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -99,19 +105,24 @@ def check(b, cap, login, out, name, font):
     try:
         login.open_new_doc(pg, name)
         cw = pg.evaluate("document.documentElement.clientWidth")
+        step = "편집 화면 채우기"
         pg.click("#btn-edit")
         fill(pg, name)
         pg.wait_for_timeout(400)
+        step = "편집 화면 재기"
         pg.evaluate("window.scrollTo(0, 0)")
         ov_edit = pg.evaluate(cap.OVERFLOW_JS)
         pg.screenshot(path=str(out / f"{stem}-1-edit.png"), full_page=True)
+        step = "보기 화면"
         pg.click("#btn-edit")
         pg.wait_for_timeout(600)
         pg.evaluate("window.scrollTo(0, 0)")
         ov_view = pg.evaluate(cap.OVERFLOW_JS)
         pg.screenshot(path=str(out / f"{stem}-2-view.png"), full_page=True)
         # 사진 ('파일로 저장')
+        step = "사진 부품 기다림"
         pg.wait_for_function("typeof html2canvas === 'function'", timeout=20000)
+        step = "사진 저장"
         got = []
         pg.on("download", lambda d: got.append(d))
         pg.click("#btn-save-file")
@@ -126,6 +137,7 @@ def check(b, cap, login, out, name, font):
             with Image.open(path) as im:
                 photos.append((path, im.size))
         # 인쇄 (A4 PDF)
+        step = "인쇄"
         pdf = out / f"{stem}-4-print.pdf"
         pg.pdf(path=str(pdf), format="A4", print_background=True, prefer_css_page_size=True)
         doc = pymupdf.open(pdf)
@@ -138,6 +150,7 @@ def check(b, cap, login, out, name, font):
         doc.close()
     finally:
         ctx.close()
+    step = "모아보기"
     bad = cw != cap.WIDTH or ov_edit["count"] or ov_view["count"] or errors or not photos
     print(f"[{stem}] 화면 폭 {cw}{' ★측정 실패' if cw != cap.WIDTH else ''} | 넘침 편집 {ov_edit['count']} 보기 {ov_view['count']}"
           f" {ov_edit['items'] + ov_view['items']} | 사진 {len(photos)}장 " + ", ".join(f"{w}x{h}" for _, (w, h) in photos)
@@ -150,11 +163,22 @@ def check(b, cap, login, out, name, font):
 
 
 def main(argv) -> int:
+    width = None
+    if "--width" in argv:
+        i = argv.index("--width")
+        val = argv[i + 1] if i + 1 < len(argv) else ""
+        if not (val.isdigit() and int(val) > 0):
+            print("--width 뒤에 폭을 숫자로 적으세요 (예: --width 320)")
+            return 1
+        width = int(val)
+        del argv[i:i + 2]
     pages = argv or PAGES
     spec = importlib.util.spec_from_file_location("capture", HERE / "휴대폰캡처.py")
     cap = importlib.util.module_from_spec(spec)
     sys.path.insert(0, str(HERE))
     spec.loader.exec_module(cap)
+    if width:
+        cap.WIDTH = width   # cap.new_page 와 check 의 '측정 실패' 비교가 이 폭을 따른다
     try:
         urllib.request.urlopen(cap.BASE, timeout=3)
     except OSError:
@@ -188,7 +212,8 @@ def main(argv) -> int:
                     ok &= check(b, cap, login, out, name, font)
                 except Exception as e:   # 한 서류가 막혀도 나머지는 본다
                     ok = False
-                    print(f"[{name.split('.')[0]}] ★점검 못 함 — {e.__class__.__name__}: {str(e).splitlines()[0]}")
+                    where = step + (f" · {login.step}" if step == "새 서류 열기" and login.step else "")
+                    print(f"[{name.split('.')[0]}] ★점검 못 함 — 멈춘 곳: {where} — {e.__class__.__name__}: {str(e).splitlines()[0]}")
             b.close()
     finally:
         login.close()

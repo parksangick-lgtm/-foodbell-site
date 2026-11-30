@@ -280,9 +280,19 @@ body:not(.editing) tr.addrow{display:none !important}
 .day-stats{font-size:14.5px; color:var(--ink-mute); margin:-.3rem 0 .6rem}
 .day-stats:empty{display:none}
 @media print{ .day-stats{display:none} }
-/* 직원 확인 줄 — '직원 확인 2/4 · 박○○ 07:12 · 아직: 김○○'. 사장님 한 줄 밑, 주인 화면에서만 — 사진 · 인쇄 · 복사 글 · 저장에는 없다 (2026-11-05 설계 3-4) */
-.day-confirm{font-size:14.5px; color:var(--ink-mute); margin:-.3rem 0 .6rem; overflow-wrap:anywhere}
+/* 직원 확인 칸 — 요약 한 줄 '직원 확인 3/7 · 열어 봄 1 · 아직 3' · 사람마다 한 줄(이름 | 상태) · 맨 끝 '이름 모르는 휴대폰 N대 · …'
+   (2026-11-30 설계 4절 그림 ①-B). 사장님 한 줄 밑, 주인 화면에서만 — 사진 · 인쇄 · 복사 글 · 저장에는 없다 (2026-11-05 설계 3-4).
+   옛 저장 HTML 에 든 <p class="day-confirm"> 를 그대로 쓰므로 안에는 span 만 */
+.day-confirm{font-size:14.5px; color:var(--ink-mute); margin:-.3rem 0 .6rem; word-break:keep-all; overflow-wrap:anywhere; line-height:1.55}   /* 좁은 폰에서 낱말 사이에서만 줄바꿈('열 / 어 봄' 막음) */
 .day-confirm:empty{display:none}
+.day-confirm > span{display:block}
+.day-confirm .cf-row, .day-confirm .cf-unknown{padding:5px 4px; border-top:1px solid var(--line)}
+.day-confirm .cf-row{display:flex; gap:8px}
+.day-confirm .cf-name{flex:none; width:4.5em; font-weight:var(--w-medium); color:var(--ink)}
+.day-confirm .cf-state{min-width:0}
+.day-confirm .done .cf-state{color:var(--ink)}
+.day-confirm .open .cf-state{color:var(--gold-deep)}
+.day-confirm .stale .cf-state, .day-confirm .waiting .cf-state{color:var(--seal); font-weight:var(--w-medium)}
 @media print{ .day-confirm{display:none} }
 /* 못 읽는 날짜 알림 — '날짜를 못 읽어 직원 화면에 올라가지 않습니다'. 날짜 바로 아래, 화면에서만 — 사진 · 인쇄 · 저장에는 없다 (2026-11-18 보완 1번) */
 .day-warn{font-size:14.5px; font-weight:var(--w-bold); color:var(--seal); margin:-.3rem 0 .6rem}
@@ -520,8 +530,8 @@ body.editing .day [data-ph]:empty::after{content:attr(data-ph)}
 import { lunarText } from './js/docs/lunar.js?v=1';
 import { readNumber } from './js/docs/amount.js?v=1';
 import { parseOrder } from './js/docs/order-text.js?v=4';
-import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from './js/docs/cards.js?v=4';
-import { staffNames, confirmState, confirmLine } from './js/docs/confirm.js?v=1';
+import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from './js/docs/cards.js?v=5';
+import { staffNames, staffView, staffSummary, staffRowText, unknownText } from './js/docs/confirm.js?v=2';
 import { parseAmount } from './js/docs/handoff.js?v=8';   // 확정 행사 불러오기의 금액 — 다른 서류 잇기와 같은 내역서 규칙 (doc-page.js 와 같은 주소)
 
 const SITE = 'https://foodbell.kr/';
@@ -628,17 +638,27 @@ function drawWarn(bad) {
   p.textContent = bad && !typing ? '날짜를 못 읽어 직원 화면에 올라가지 않습니다' : '';
 }
 
-/* 직원 확인 줄 — 공통 부품(doc-page.js)이 직원 게시판의 이 일정표 한 장과 확인 기록을 바로 읽어 showConfirm 으로 넘긴다(주인만, 2026-11-05 설계 3-4).
-   받은 것을 기억해 두고 사장님 한 줄 밑에 그린다. 칸은 늘 두고(저장 HTML 이 열 때마다 달라지지 않게) 글자만 바꾼다 — 저장(serialize)은 글자를 비운다 */
-let confirmInfo = null;   // 약속: { at, names, marks } 또는 { error: 오류 이름 }(못 읽음) 또는 null
+/* 직원 확인 칸 — 공통 부품(doc-page.js)이 직원 게시판의 이 일정표 한 장과 확인 기록 · 열어본 기록을 바로 읽어 showConfirm 으로 넘긴다
+   (주인만, 2026-11-05 설계 3-4 · 2026-11-30 설계 4절). 받은 것을 기억해 두고 사장님 한 줄 밑에 요약 한 줄 · 이름마다 한 줄 ·
+   이름 모르는 휴대폰 줄을 그린다. 칸은 늘 두고(저장 HTML 이 열 때마다 달라지지 않게) 안의 줄만 바꾼다 — 저장(serialize)은 비운다 */
+let confirmInfo = null;   // 약속: { at, names, marks, opens } 또는 { error: 오류 이름 }(못 읽음) 또는 null
 const hhmm = (ms) => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 function drawConfirm() {
   let p = sheet.querySelector('.day-confirm');
   if (!p) { p = el('p', 'day-confirm'); (sheet.querySelector('.day-stats') || sheet.querySelector('.day'))?.after(p); }
+  p.replaceChildren();
   // 못 읽으면 같은 자리에 한 줄 — 조용히 사라지면 '아직 아무도 안 봄' 과 구별이 안 된다 (11-05 '작동 안 돼', 2026-11-18 보완 4번)
-  p.textContent = confirmInfo?.error ? `직원 확인 기록을 읽지 못했습니다 (${confirmInfo.error})`
-    : confirmInfo && confirmInfo.names && confirmInfo.names.length
-      ? confirmLine(confirmState(confirmInfo, confirmInfo.marks), hhmm) : '';
+  if (confirmInfo?.error) { p.append(el('span', '', `직원 확인 기록을 읽지 못했습니다 (${confirmInfo.error})`)); return; }
+  if (!confirmInfo || !confirmInfo.names || !confirmInfo.names.length) return;   // 이름이 없으면 이름 모르는 휴대폰 줄도 없다
+  const view = staffView(confirmInfo, confirmInfo.marks, confirmInfo.opens);
+  p.append(el('span', '', staffSummary(view)));
+  for (const row of view.rows) {
+    const line = el('span', `cf-row ${row.kind}`);
+    line.append(el('span', 'cf-name', row.name), el('span', 'cf-state', staffRowText(row, hhmm, confirmInfo.at)));
+    p.append(line);
+  }
+  const unknown = unknownText(view.unknown, hhmm);
+  if (unknown) p.append(el('span', 'cf-unknown', unknown));
 }
 
 /* 메모 칸의 줄들 — 붙여넣은 주문 글의 줄바꿈은 그대로, 빈 줄은 뺀다 */
@@ -1496,8 +1516,13 @@ window.FoodbellDoc = {
     const names = [...new Set(rowsData().filter((r) => !r.state).flatMap((r) => staffNames(r.staff)))];
     return { date: parseDay(getText('date')) ? ymd() : '', names };
   },
-  // 직원 확인 줄 — 공통 부품이 게시판 한 장 { at, names, marks } · 못 읽음 { error } · null 을 넘긴다(주인만). 위 drawConfirm
-  showConfirm(info) { confirmInfo = info; drawConfirm(); },
+  // 직원 확인 칸 — 공통 부품이 게시판 한 장 { at, names, marks, opens } · 못 읽음 { error } · null 을 넘긴다(주인만). 위 drawConfirm.
+  // 정보 · 오류를 받으면(주인으로 열린 것) 이 브라우저에 사장님 표시 — 같은 크롬으로 연 직원 화면은 열어본 기록을 안 남긴다(2026-11-30 설계 3 · 4절)
+  showConfirm(info) {
+    if (info) { try { localStorage.setItem('foodbell-owner-device', '1'); } catch (e) { /* 저장 못 하는 브라우저 — 표시 없이 */ } }
+    confirmInfo = info;
+    drawConfirm();
+  },
   editing() { return body.classList.contains('editing'); },
   onSave: null,
 };
@@ -1507,6 +1532,6 @@ fillFresh();
 // 인터넷이 없어도 한 번 열어 본 목록 · 서류가 열리게 (sw.js)
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 </script>
-<script type="module" src="js/docs/doc-page.js?v=19"></script>
+<script type="module" src="js/docs/doc-page.js?v=20"></script>
 </body>
 </html>

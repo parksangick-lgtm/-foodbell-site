@@ -134,8 +134,10 @@ def check_dir(skill_dir, fails):
         if p.is_file() and p.suffix.lower() in (".md", ".txt", ".yml", ".yaml", ".json"):
             body = p.read_text(encoding="utf-8", errors="replace")
             # code is where backreferences legitimately live: blank out
-            # fenced blocks and inline spans, keeping line numbers intact
-            prose = re.sub(r"(?ms)^```.*?^```[ \t]*$", lambda m: re.sub(r"[^\n]", " ", m.group(0)), body)
+            # fenced blocks and inline spans, keeping line numbers intact.
+            # A fence may be indented (a snippet under a list item); read it
+            # as code, as the renderer does.
+            prose = re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```[ \t]*$", lambda m: re.sub(r"[^\n]", " ", m.group(0)), body)
             prose = re.sub(r"`[^`\n]*`", lambda m: " " * len(m.group(0)), prose)
             rel = p.relative_to(skill_dir)
             exempt_slots = slots_are_intentional(rel, body)

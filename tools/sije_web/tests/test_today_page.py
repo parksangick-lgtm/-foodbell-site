@@ -2,6 +2,7 @@
 날짜는 시험 날 기준으로 계산한다(고정 날짜는 다음 주에 깨진다). 손님 정보는 전부 가짜.
 사장님 화면이 고친 것이 열린 직원 화면에 바로 오는지는 test_doc_pages.py 의 test_today_updates_live (사장님 화면 도구가 거기 있다)."""
 import datetime
+import re
 import time
 import urllib.parse
 
@@ -580,3 +581,198 @@ def test_today_shows_last_edit_time(phone, repo_url, test_db, key):
     days.nth(2).click()
     phone.locator('#cards', has_text='가짜글피').wait_for(timeout=5_000)
     assert edited.is_hidden()
+
+
+# ---------- 11-30 열어본 기록 (설계 docs/superpowers/specs/2026-11-30-staff-open-log-design.md 2 · 3절) ----------
+# 직원 화면은 열기만 해도 share/{암호}/opens/{일정표id~휴대폰표} 에 서버 시각을 덮어쓴다. 읽기는 사장님만(규칙)이라 관리자 열쇠로 본다.
+
+DEV = re.compile(r'[A-Za-z0-9_-]{8,40}')
+HIDDEN = """Object.defineProperty(document, 'visibilityState',
+  { configurable: true, get: () => (window.__shown ? 'visible' : 'hidden') });"""   # 화면이 숨겨진 휴대폰 — __shown 을 켜면 보임
+SHOW = "() => { window.__shown = true; document.dispatchEvent(new Event('visibilitychange')); }"
+
+
+@pytest.fixture
+def opens(test_db, key):
+    """그 게시판의 열어본 기록 묶음(share/{암호}/opens) — marks 처럼 시험 앞뒤로 비운다."""
+    col = test_db.collection('share').document(key).collection('opens')
+
+    def clear():
+        for d in col.list_documents():
+            d.delete()
+    clear()
+    yield col
+    clear()
+
+
+def dev_of(page):
+    """그 브라우저의 휴대폰표(localStorage) — 화면이 처음 열릴 때 만든다."""
+    return page.evaluate("localStorage.getItem('foodbell-today-dev')")
+
+
+def open_ids(opens):
+    return sorted(d.id for d in opens.list_documents())
+
+
+def wait_open(opens, sid, dev, timeout=30, **want):
+    """관리자 열쇠로 그 열어본 기록이 생길 때까지(want 를 주면 그 칸이 그 값이 될 때까지) 기다려 내용을 돌려준다."""
+    end = time.monotonic() + timeout
+    got = None
+    while time.monotonic() < end:
+        snap = opens.document(f'{sid}~{dev}').get()
+        if snap.exists:
+            got = snap.to_dict()
+            if all(got.get(k) == v for k, v in want.items()):
+                return got
+        time.sleep(0.5)
+    raise AssertionError(f'열어본 기록이 안 생김: {sid}~{dev} {want} — 마지막 {got}')
+
+
+def test_today_open_records_device(phone, repo_url, test_db, key, opens):
+    """열기만 하면 그 일정표 · 이 휴대폰 문서 한 장(sid · dev · name · at) — 이름을 누른 적 없으면 name 은 ''.
+    휴대폰표는 처음 한 번 만들어 이 브라우저에 두고, 다시 열어도 같다."""
+    put(test_db, key, docA=named())
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    dev = dev_of(phone)
+    assert dev and DEV.fullmatch(dev), dev
+    o = wait_open(opens, 'docA', dev)
+    assert set(o) == {'sid', 'dev', 'name', 'at'} and o['sid'] == 'docA' and o['dev'] == dev and o['name'] == ''
+    assert isinstance(o['at'], datetime.datetime)
+    assert open_ids(opens) == [f'docA~{dev}']
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    assert dev_of(phone) == dev
+
+
+def test_today_open_uses_remembered_name(phone, repo_url, test_db, key, opens):
+    """이 브라우저가 기억한 이름이 그 일정표 담당(names)에 있으면 그 이름, 목록 밖 이름이면 '' — 같은 문서를 덮어쓴다."""
+    open_today(phone, repo_url, '')                                       # 암호 없이 — 아무것도 안 쓰는 채로 이름만 기억시킨다
+    phone.locator('#status', has_text=CHANGED).wait_for(timeout=10_000)
+    phone.evaluate("localStorage.setItem('foodbell-today-name', '가짜둘')")
+    put(test_db, key, docA=named())
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    dev = dev_of(phone)
+    wait_open(opens, 'docA', dev, name='가짜둘')
+    phone.evaluate("localStorage.setItem('foodbell-today-name', '가짜셋')")
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    wait_open(opens, 'docA', dev, name='')
+    assert open_ids(opens) == [f'docA~{dev}']
+
+
+def test_today_open_throttled(phone, repo_url, test_db, key, opens):
+    """연 뒤 사장님이 고쳐 화면이 다시 그려져도 1분 안에는 시각 그대로 · 한 장. 대조: 다시 열면(새 화면) 또 적는다."""
+    put(test_db, key, docA=named())
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    dev = dev_of(phone)
+    first = wait_open(opens, 'docA', dev)['at']
+    put(test_db, key, docA=entry(day(0), [row(1, staff=' · '.join(NAMES), work='가짜 바뀐 상차림')], names=NAMES, at=PAST))
+    phone.locator('#cards', has_text='가짜 바뀐 상차림').wait_for(timeout=20_000)   # 다시 그려졌다
+    phone.wait_for_timeout(5_000)
+    assert opens.document(f'docA~{dev}').get().to_dict()['at'] == first
+    assert open_ids(opens) == [f'docA~{dev}']
+    opens.document(f'docA~{dev}').delete()
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    wait_open(opens, 'docA', dev)
+
+
+def test_today_open_skips_hidden(phone, repo_url, test_db, key, opens):
+    """화면이 숨겨져 있으면(visibilityState hidden) 안 쓴다 — 대조: 같은 화면이 보이게 되면(visibilitychange) 그때 쓴다."""
+    phone.add_init_script(HIDDEN)
+    put(test_db, key, docA=named())
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    dev = dev_of(phone)
+    phone.wait_for_timeout(8_000)
+    assert open_ids(opens) == []
+    phone.evaluate(SHOW)
+    wait_open(opens, 'docA', dev)
+
+
+def test_today_open_skips_owner_browser(browser, phone, repo_url, test_db, key, opens):
+    """사장님 브라우저 표시(foodbell-owner-device)가 있으면 안 쓴다 — 대조: 표시 없는 다른 브라우저는 쓴다."""
+    put(test_db, key, docA=named())
+    open_today(phone, repo_url, '')
+    phone.locator('#status', has_text=CHANGED).wait_for(timeout=10_000)
+    phone.evaluate("localStorage.setItem('foodbell-owner-device', '1')")
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    phone.wait_for_timeout(8_000)
+    assert open_ids(opens) == []
+    other = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        p2 = other.new_page()
+        errors = []
+        p2.on('pageerror', lambda e: errors.append(str(e)))
+        open_today(p2, repo_url, f'#{key}')
+        cards(p2)
+        wait_open(opens, 'docA', dev_of(p2))
+        assert errors == [], errors
+    finally:
+        other.close()
+
+
+def test_today_open_skips_no_names(ctx, phone, repo_url, test_db, key, opens):
+    """names 가 없는 옛 칸 · 담당이 빈 칸은 날짜 단추로 골라도 안 쓴다(규칙이 거절할 것) — 대조: 이름 목록이 있는 칸은 쓴다.
+    게시판에서 빠진 일정표(끊긴 사이 고른 것을 사장님이 내림)는 규칙이 거절 — 화면 오류 없이 콘솔에만 (Review Focus 1)."""
+    old = entry(day(2), [row(1, work='가짜모레')], at=PAST)              # names 가 생기기 전에 올라간 게시판
+    board = dict(t=named(), a=old, b=named(day(3), names=[]), c=named(day(4)), d=named(day(5)))
+    put(test_db, key, **board)
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    dev = dev_of(phone)
+    wait_open(opens, 't', dev)
+    days = phone.locator('button.day-btn')
+    days.nth(1).click()
+    phone.locator('#cards', has_text='가짜모레').wait_for(timeout=5_000)
+    days.nth(2).click()
+    phone.locator('#day-label', has_text=md(day(3))).wait_for(timeout=5_000)
+    phone.wait_for_timeout(5_000)
+    assert open_ids(opens) == [f't~{dev}']
+    days.nth(3).click()
+    wait_open(opens, 'c', dev)
+    ctx.set_offline(True)
+    try:
+        days.nth(4).click()
+        phone.locator('#day-label', has_text=md(day(5))).wait_for(timeout=5_000)
+        put(test_db, key, **{k: v for k, v in board.items() if k != 'd'})
+        with phone.expect_console_message(lambda m: m.text.startswith('열어본 기록'), timeout=60_000) as msg:
+            ctx.set_offline(False)
+    finally:
+        ctx.set_offline(False)
+    assert 'permission-denied' in msg.value.text, msg.value.text
+    assert open_ids(opens) == sorted([f't~{dev}', f'c~{dev}'])
+
+
+def test_today_open_follows_day_button(phone, repo_url, test_db, key, opens):
+    """날짜 단추로 다른 일정표를 고르면 그 일정표 문서도 생긴다 (같은 휴대폰표)."""
+    put(test_db, key, t=named(), a=named(day(2)))
+    open_today(phone, repo_url, f'#{key}')
+    cards(phone)
+    dev = dev_of(phone)
+    wait_open(opens, 't', dev)
+    phone.locator('button.day-btn').nth(1).click()
+    phone.locator('#day-label', has_text=md(day(2))).wait_for(timeout=5_000)
+    wait_open(opens, 'a', dev)
+    assert open_ids(opens) == sorted([f't~{dev}', f'a~{dev}'])
+
+
+def test_today_press_names_open_record(phone, repo_url, test_db, key, marks, opens):
+    """이름 없이 연 기록('') → 이름을 누르면 1분을 안 기다리고 같은 문서가 그 이름으로, '다른 이름' 에서 다른 이름을 누르면 또 바로 (Review Focus 5)."""
+    put(test_db, key, docA=named())
+    open_today(phone, repo_url, f'#{key}')
+    box = confirm_box(phone)
+    name_button(box, '가짜하나').wait_for(timeout=20_000)
+    dev = dev_of(phone)
+    wait_open(opens, 'docA', dev, name='')
+    name_button(box, '가짜하나').click()
+    box.locator('.cf-done').wait_for(timeout=20_000)
+    wait_open(opens, 'docA', dev, name='가짜하나')
+    name_button(box, '다른 이름').click()
+    name_button(box, '가짜둘').click()
+    wait_open(opens, 'docA', dev, name='가짜둘')
+    assert open_ids(opens) == [f'docA~{dev}']

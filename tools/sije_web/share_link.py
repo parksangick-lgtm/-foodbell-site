@@ -28,12 +28,14 @@ def current_key(db) -> str | None:
 
 def new_key(db) -> str:
     """새 암호로 게시판을 만들고(옛 게시판의 일정 · 직원 확인 기록을 옮겨서) config/share 를 바꾼 뒤 옛 게시판을 지운다.
-    확인 기록(marks)은 옛 게시판을 지워도 저장소가 같이 안 지워 준다 — 그만둔 직원이 옛 링크로 이름 · 시각을 못 보게 같이 옮기고 지운다."""
+    확인 기록(marks)은 옛 게시판을 지워도 저장소가 같이 안 지워 준다 — 그만둔 직원이 옛 링크로 이름 · 시각을 못 보게 같이 옮기고 지운다.
+    열어본 기록(opens, 설계 2026-11-30)도 marks 와 같이 옮기고 지운다."""
     old = current_key(db)
     old_ref = db.collection('share').document(old) if old else None
     old_snap = old_ref.get() if old_ref else None
     entries = (old_snap.to_dict() or {}).get('entries', {}) if old_snap and old_snap.exists else {}
     marks = list(old_ref.collection('marks').stream()) if old_ref else []
+    opens = list(old_ref.collection('opens').stream()) if old_ref else []
     key = secrets.token_urlsafe(24)
     new_ref = db.collection('share').document(key)
     batch = db.batch()
@@ -41,6 +43,9 @@ def new_key(db) -> str:
     for m in marks:
         batch.set(new_ref.collection('marks').document(m.id), m.to_dict())
         batch.delete(m.reference)
+    for o in opens:
+        batch.set(new_ref.collection('opens').document(o.id), o.to_dict())
+        batch.delete(o.reference)
     batch.set(_config(db), {'key': key})
     if old_ref:
         batch.delete(old_ref)

@@ -80,6 +80,21 @@ service cloud.firestore {
         && request.resource.data.name in get(/databases/$(database)/documents/share/$(key)).data.entries[request.resource.data.sid].names;
       allow delete: if allowed();
     }
+    // 직원 열어본 기록 (today.html 이 일정표를 화면에 띄울 때, 2026-11-30 설계 docs/superpowers/specs/2026-11-30-staff-open-log-design.md 5절).
+    // 문서 이름 = 일정표id~휴대폰표. 게시판에 있는 일정표만, 이름은 빈 글자이거나 그 일정표 담당 이름, 서버 시각으로만 적는다.
+    // 읽기 · 지우기는 사장님만 — 직원끼리 서로의 기록을 못 본다.
+    match /share/{key}/opens/{open} {
+      allow read, delete: if allowed();
+      allow create, update: if exists(/databases/$(database)/documents/share/$(key))
+        && request.resource.data.keys().hasOnly(['sid', 'dev', 'name', 'at'])
+        && request.resource.data.at == request.time
+        && request.resource.data.dev is string
+        && request.resource.data.dev.matches('[A-Za-z0-9_-]{8,40}')
+        && open == request.resource.data.sid + '~' + request.resource.data.dev
+        && request.resource.data.sid in get(/databases/$(database)/documents/share/$(key)).data.entries
+        && (request.resource.data.name == ''
+            || request.resource.data.name in get(/databases/$(database)/documents/share/$(key)).data.entries[request.resource.data.sid].names);
+    }
 
     // 담당자 보기 (sije-view.html) — 쓰기는 관리 도구만. 암호(= 문서 이름)를 아는 사람이 그 한 장만 읽는다(목록 규칙 없음).
     match /staffSheets/{key} {

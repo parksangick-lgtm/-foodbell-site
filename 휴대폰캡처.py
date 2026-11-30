@@ -1,4 +1,4 @@
-"""사이트와 서류 5종을 휴대폰 폭(390px)으로 찍는다. 찍을 때마다 실제 폭을 되읽어 출력한다.
+"""사이트와 서류 5종을 휴대폰 폭(기본 390px, --width 로 고름)으로 찍는다. 찍을 때마다 실제 폭을 되읽어 출력한다.
 
 왜 필요한가
 -----------
@@ -6,7 +6,7 @@
 세 번 쫓았다. 매번 클로드가 캡처 코드를 새로 짜다 보니 재는 방법이 틀렸다.
 그래서 한 번 검증한 이 도구로 늘 같은 방법으로 찍는다.
 
-- 폭은 Playwright 로 만들고, 찍기 전에 clientWidth 를 되읽어 390 이 아니면 "측정 실패".
+- 폭은 Playwright 로 만들고, 찍기 전에 clientWidth 를 되읽어 고른 폭이 아니면 "측정 실패".
 - 사이트 css 가 html·body 에 overflow-x: hidden 을 걸어 두어서 "화면보다 넓은가"만 재면
   넘친 글자가 잘려도 "넘침 없음"으로 나온다. 그래서 오른쪽 끝을 넘어간 요소를 하나씩 찾는다.
 - 매번 먼저 자체 시험을 한다 — 반드시 걸려야 하는 쪽과 반드시 조용해야 하는 쪽을
@@ -23,6 +23,7 @@
     python 휴대폰캡처.py                 6쪽 모두
     python 휴대폰캡처.py index.html      고른 쪽만
     python 휴대폰캡처.py --tag before    고치기 전 기준 사진 (폴더 이름에 before 가 붙는다)
+    python 휴대폰캡처.py --width 320   폭 고르기 (기본 390 · 사장님 휴대폰은 약 320)
 
 종료 코드: 0 = 모두 정상 / 1 = 넘침·측정 실패·서버 꺼짐 / 2 = 자체 시험 실패(도구 고장)
 """
@@ -101,12 +102,17 @@ class DocLogin:
             self.uid = auth.create_user(email=DOC_EMAIL, email_verified=True, app=self.app).uid
         allow.add(self.db, DOC_EMAIL)
         self.made = []
+        self.step = ""      # 지금 기다리는 곳 — 막히면 서류최종점검.py 가 오류 줄에 붙여 찍는다 (기록장 #148)
 
     def open_new_doc(self, page, name):
+        self.step = "화면 열기"
         token = self.auth.create_custom_token(self.uid, app=self.app).decode()
-        page.goto(BASE + name + "?testToken=" + token, wait_until="load", timeout=20000)
+        page.goto(BASE + name + "?testToken=" + token, wait_until="domcontentloaded", timeout=20000)
+        self.step = "목록 화면"
         page.wait_for_function("document.body.dataset.docView === 'list'", timeout=20000)
+        self.step = "새 서류 단추"
         page.click("#doc-new")
+        self.step = "서류 화면"
         page.wait_for_function("document.body.dataset.docView === 'doc'", timeout=20000)
         self.made.append(page.evaluate("new URLSearchParams(location.search).get('id')"))
 
@@ -136,10 +142,19 @@ def self_test(browser) -> bool:
 
 
 def main(argv) -> int:
+    global WIDTH
     tag = ""
     if "--tag" in argv:
         i = argv.index("--tag")
         tag = argv[i + 1] if i + 1 < len(argv) else ""
+        del argv[i:i + 2]
+    if "--width" in argv:
+        i = argv.index("--width")
+        val = argv[i + 1] if i + 1 < len(argv) else ""
+        if not (val.isdigit() and int(val) > 0):
+            print("--width 뒤에 폭을 숫자로 적으세요 (예: --width 320)")
+            return 1
+        WIDTH = int(val)
         del argv[i:i + 2]
     pages = argv or PAGES
 
@@ -177,6 +192,7 @@ def main(argv) -> int:
         print(f"\n{'쪽':<22}{'폭':>5}  결과")
         for name in pages:
             ctx, page = new_page(browser)
+            page.on("dialog", lambda d: d.accept())   # 같은 날짜 일정표가 있으면 '그래도 새로 만들기' — 취소면 있던 것이 열려 끝에 지워진다
             try:
                 page.goto(BASE + name, wait_until="networkidle", timeout=20000)
             except Exception:

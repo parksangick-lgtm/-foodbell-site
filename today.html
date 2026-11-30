@@ -96,8 +96,8 @@ a.btn-map{background:var(--white); color:var(--primary); border:1px solid var(--
   </details>
 </main>
 <script type="module">
-import { watchShare, watchMarks, confirmMark } from './js/sije/share-store.js?v=3';   // sije-view.html 과 같은 주소 — share-store.js 를 고치면 둘 다 올린다
-import { confirmState } from './js/docs/confirm.js?v=1';
+import { watchShare, watchMarks, confirmMark, markOpen } from './js/sije/share-store.js?v=4';   // sije-view.html 과 같은 주소 — share-store.js 를 고치면 둘 다 올린다
+import { confirmState } from './js/docs/confirm.js?v=2';
 
 const CHANGED = '링크가 바뀌었습니다. 단톡방 공지의 새 링크를 눌러 주세요.';
 const EMPTY = '올라온 일정이 없습니다. 단톡방의 일정표 사진을 확인해 주세요.';
@@ -231,6 +231,7 @@ function render() {
   note('day-memo', e.memo ? `전달 메모: ${e.memo}` : '');
   $('cards').replaceChildren(...(e.rows || []).map(card));
   renderConfirm();
+  noteOpen();
 }
 
 /* 직원 '확인' 칸 (11-05, 설계 docs/superpowers/specs/2026-11-04-staff-confirm-design.md 3-3) — 이름 단추를 누르면 그 일정표를 봤다고
@@ -303,6 +304,7 @@ function press(name) {
     failed = { sid, code: String(err?.code || err?.message || err || '') };
     renderConfirm();
   });
+  noteOpen(true);   // 열어본 기록도 이 이름으로 바로 (11-30)
   renderConfirm();
 }
 
@@ -357,6 +359,34 @@ function renderConfirm() {
   box.hidden = false;
   showChanges(!!myName && st.stale.includes(myName));
 }
+
+/* 열어본 기록 (11-30, 설계 docs/superpowers/specs/2026-11-30-staff-open-log-design.md 2 · 3절) — 일정표가 그려지거나(render) 화면이 다시 보이면
+   그때 고른 일정표 하나를 share/{암호}/opens/{일정표id~휴대폰표} 에 서버 시각으로 덮어쓴다. 이름 단추를 누르면 그 이름으로 바로(1분 제한 없이).
+   직원에게는 아무것도 안 보인다(사장님 결정 — 알림 글 없음), 못 쓰면 콘솔에만. 안 쓰는 때: 사장님 브라우저(daily-schedule.html 이 남긴 표시) ·
+   화면이 숨겨짐 · 그 일정표에 이름 목록(names)이 없음(규칙이 거절) · 같은 일정표를 이 화면에서 1분 안에 또 */
+const DEV_STORE = 'foodbell-today-dev';
+const OWNER_STORE = 'foodbell-owner-device';
+const DEV_SHAPE = /^[A-Za-z0-9_-]{8,40}$/;
+const DEV_ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';   // 64자 — 무작위 한 바이트의 아래 6비트로 고른다
+const OPEN_GAP_MS = 60_000;
+let dev = null;         // 휴대폰표 — 처음 한 번 만들어 이 브라우저에 둔다. 못 쓰면 이 화면 동안만. 옛 사파리(15.4 전)에 없는 randomUUID 대신 getRandomValues
+try { dev = localStorage.getItem(DEV_STORE); } catch {}
+if (!DEV_SHAPE.test(dev || '')) {
+  dev = Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => DEV_ABC[b & 63]).join('');
+  try { localStorage.setItem(DEV_STORE, dev); } catch {}
+}
+const tried = {};       // 일정표id → 마지막으로 적으려 한 때(ms), 이 화면에서만
+const openWarn = (err) => console.warn('열어본 기록을 못 남김', err?.code || err);
+function noteOpen(force = false) {
+  const sid = picked;
+  const e = entries[sid];
+  if (!e || !Array.isArray(e.names) || !e.names.length || document.visibilityState !== 'visible') return;
+  try { if (localStorage.getItem(OWNER_STORE) != null) return; } catch {}
+  if (!force && Date.now() - (tried[sid] ?? -Infinity) < OPEN_GAP_MS) return;
+  tried[sid] = Date.now();
+  try { markOpen(key, sid, dev, e.names.includes(myName) ? myName : '').catch(openWarn); } catch (err) { openWarn(err); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') noteOpen(); });
 
 function gone() {
   entries = {};

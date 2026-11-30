@@ -1500,8 +1500,9 @@ def test_daily_board_prunes_old_days(pc, repo_url, custom_token, test_db, made, 
     assert 'yday' in entries
 
 
-def test_daily_board_prunes_old_marks(pc, repo_url, custom_token, test_db, made, share_key, share_marks):
-    """지난 칸을 치울 때 게시판에 없는 일정표의 직원 확인 기록도 지운다 — 어제 것은 남긴다 (사장님 2026-11-06 '지난 것은 삭제')."""
+def test_daily_board_prunes_old_marks(pc, repo_url, custom_token, test_db, made, share_key, share_marks, share_opens):
+    """지난 칸을 치울 때 게시판에 없는 일정표의 직원 확인 기록 · 열어본 기록도 지운다 — 어제 것은 남긴다
+    (사장님 2026-11-06 '지난 것은 삭제', 열어본 기록은 2026-11-30 설계 6절 '예전처럼')."""
     today = datetime.date.today()
     test_db.collection('share').document(share_key).update({
         'entries.old3': {'date': (today - datetime.timedelta(days=3)).isoformat(), 'rows': []},
@@ -1509,17 +1510,19 @@ def test_daily_board_prunes_old_marks(pc, repo_url, custom_token, test_db, made,
     })
     for sid, name in (('old3', '가짜하나'), ('yday', '가짜둘'), ('gone', '가짜셋')):   # gone — 이미 게시판에 없는 일정표
         share_marks.document(f'{sid}~{name}').set({'sid': sid, 'name': name, 'at': firestore.SERVER_TIMESTAMP})
+        put_open(share_opens, sid, 'devFake0001')
     assert len(list(share_marks.list_documents())) == 3                          # 치우기 전에는 셋 다 있다 (대조)
+    assert len(list(share_opens.list_documents())) == 3
     doc_id = daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
     fill_work(pc)
     wait_board(test_db, share_key, lambda e: doc_id in e and 'old3' not in e)
     left = set()
     for _ in range(40):
-        left = {d.id for d in share_marks.list_documents()}
-        if left == {'yday~가짜둘'}:
+        left = ({d.id for d in share_marks.list_documents()}, {d.id for d in share_opens.list_documents()})
+        if left == ({'yday~가짜둘'}, {'yday~devFake0001'}):
             break
         time.sleep(0.5)
-    assert left == {'yday~가짜둘'}
+    assert left == ({'yday~가짜둘'}, {'yday~devFake0001'})
 
 
 def test_daily_board_keeps_other_entries(pc, repo_url, custom_token, test_db, made, share_key):
@@ -1583,12 +1586,46 @@ def share_marks(test_db, share_key):
     clear()
 
 
-def wait_confirm(page, text, timeout=20_000):
-    """날짜 아래 직원 확인 줄(.day-confirm)의 글자가 text 가 될 때까지 — 안 되면 그때 글자를 보여 준다."""
+@pytest.fixture
+def share_opens(test_db, share_key):
+    """그 게시판의 직원 열어본 기록 묶음(share/{암호}/opens, 2026-11-30) — marks 처럼 시험 앞뒤로 비운다.
+    직원 화면 시험(test_today_page.py)도 시험 프로젝트에 열어본 기록을 남기므로 비우고 시작한다."""
+    col = test_db.collection('share').document(share_key).collection('opens')
+
+    def clear():
+        for d in col.list_documents():
+            d.delete()
+    clear()
+    yield col
+    clear()
+
+
+def put_open(opens, sid, dev, name='', at=firestore.SERVER_TIMESTAMP):
+    """직원 화면이 연 것처럼 열어본 기록 한 장(관리자 열쇠, 휴대폰표 dev 는 가짜) — 들어간 시각을 돌려준다."""
+    ref = opens.document(f'{sid}~{dev}')
+    ref.set({'sid': sid, 'dev': dev, 'name': name, 'at': at})
+    return ref.get().to_dict()['at']
+
+
+def hm(page, ts):
+    """저장소 시각 → 그 화면이 쓰는 'HH:MM'(브라우저 시간대)."""
+    return page.evaluate('(t) => new Date(t).toTimeString().slice(0, 5)', ts.timestamp() * 1000)
+
+
+# 직원 확인 칸(.day-confirm)의 줄들 — 요약 한 줄 · 사람마다 '이름 | 상태' · 맨 끝 이름 모르는 휴대폰 (2026-11-30 설계 4절 그림 ①-B).
+# 칸이 비면 빈 목록, 못 읽으면 그 한 줄
+CONFIRM_LINES = """() => [...(document.querySelector('.day-confirm')?.children || [])]
+    .map((c) => (c.children.length ? [...c.children].map((x) => x.textContent).join(' | ') : c.textContent))"""
+WAIT_LINES = """(want) => JSON.stringify([...(document.querySelector('.day-confirm')?.children || [])]
+    .map((c) => (c.children.length ? [...c.children].map((x) => x.textContent).join(' | ') : c.textContent))) === JSON.stringify(want)"""
+
+
+def wait_confirm(page, lines, timeout=20_000):
+    """날짜 아래 직원 확인 칸(.day-confirm)의 줄들이 lines(글자 목록)가 될 때까지 — 안 되면 그때 줄들을 보여 준다."""
     try:
-        page.wait_for_function('(t) => document.querySelector(".day-confirm")?.textContent === t', arg=text, timeout=timeout)
+        page.wait_for_function(WAIT_LINES, arg=lines, timeout=timeout)
     except Exception:
-        raise AssertionError(f'확인 줄이 {text!r} 가 안 됨: {page.evaluate("document.querySelector(\'.day-confirm\')?.textContent")!r}')
+        raise AssertionError(f'확인 칸이 {lines!r} 가 안 됨: {page.evaluate(CONFIRM_LINES)!r}')
 
 
 def test_daily_board_gets_staff_names(pc, repo_url, custom_token, test_db, made, share_key):
@@ -1632,63 +1669,77 @@ def test_daily_reopen_writes_board_only_when_changed(pc, repo_url, custom_token,
     assert entries[doc_id]['at'] > second
 
 
-def test_daily_confirm_line_updates_live(pc, repo_url, custom_token, test_db, made, share_key, share_marks):
-    """사장님 한 줄 밑에 '직원 확인 1/2 · 가짜둘 HH:MM · 아직: 가짜하나' — 직원이 누르면(확인 기록이 생기면) 새로고침 없이 바뀌고,
-    사장님이 고치면 그 전 확인은 '(고친 뒤 안 봄)'. 담당을 비우면 줄이 없어진다 (설계 3-4)."""
+def test_daily_confirm_line_updates_live(pc, repo_url, custom_token, test_db, made, share_key, share_marks, share_opens):
+    """사장님 한 줄 밑에 직원 확인 칸 — 요약 한 줄 · 사람마다 '이름 | 상태' · 맨 끝 이름 모르는 휴대폰 줄 (2026-11-30 설계 4절 그림 ①-B).
+    직원이 이름을 누르면(확인 기록) '확인 HH:MM', 열기만 하면(이름 있는 열어본 기록) '열어 봄 HH:MM · 이름 안 누름',
+    이름을 한 번도 안 누른 휴대폰('' 기록)은 '이름 모르는 휴대폰 1대 · HH:MM 열어 봄' — 모두 새로 고침 없이.
+    사장님이 고치면 그 전 것은 '고친 뒤 안 봄 (…)'. 담당을 비우면(names 가 빈 목록) 이름 모르는 휴대폰 줄까지 칸 전체가 없어진다."""
     doc_id = daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
     pc.click('#btn-edit')
     edit_cell(pc, 'tr.item [data-f="staff"]', '가짜하나 · 가짜둘')
     edit_cell(pc, 'tr.item [data-f="work"]', '가짜동 상차림')
     pc.click('#btn-edit')
-    wait_confirm(pc, '직원 확인 0/2 · 아직: 가짜하나 · 가짜둘')
-    # 고친 것이 다 올라간 뒤에 확인 — 담당만 친 한 장이 먼저 올라가 줄이 뜨고, 일까지 친 한 장이 나중에 올라가면(at 이 확인보다 뒤)
-    # 그 확인은 '고친 뒤 안 봄' 이 맞다 (전체 시험에서 실제로 그렇게 갈렸다)
+    wait_confirm(pc, ['직원 확인 0/2 · 아직 2', '가짜하나 | 아직', '가짜둘 | 아직'])
+    # 고친 것이 다 올라간 뒤에 기록을 넣는다 — 담당만 친 한 장이 먼저 올라가 줄이 뜨고, 일까지 친 한 장이 나중에 올라가면(at 이 기록보다 뒤)
+    # 그 기록은 '고친 뒤 안 봄' 이 맞다 (전체 시험에서 실제로 그렇게 갈렸다)
     wait_board(test_db, share_key, lambda e: e.get(doc_id, {}).get('rows', [{}])[0].get('work') == '가짜동 상차림')
     pc.wait_for_timeout(2_000)
     ref = share_marks.document(f'{doc_id}~가짜둘')
     ref.set({'sid': doc_id, 'name': '가짜둘', 'at': firestore.SERVER_TIMESTAMP})   # 직원이 이름 단추를 누른 것처럼 (관리자 열쇠)
-    at = ref.get().to_dict()['at']
-    hhmm = pc.evaluate('(t) => new Date(t).toTimeString().slice(0, 5)', at.timestamp() * 1000)
-    wait_confirm(pc, f'직원 확인 1/2 · 가짜둘 {hhmm} · 아직: 가짜하나')
+    marked = hm(pc, ref.get().to_dict()['at'])
+    wait_confirm(pc, ['직원 확인 1/2 · 아직 1', '가짜하나 | 아직', f'가짜둘 | 확인 {marked}'])
+    opened = hm(pc, put_open(share_opens, doc_id, 'devFakeA0001', '가짜하나'))   # 이름을 기억한 휴대폰이 열기만 함
+    wait_confirm(pc, ['직원 확인 1/2 · 열어 봄 1', f'가짜하나 | 열어 봄 {opened} · 이름 안 누름', f'가짜둘 | 확인 {marked}'])
+    unknown = f"이름 모르는 휴대폰 1대 · {hm(pc, put_open(share_opens, doc_id, 'devFakeU0001'))} 열어 봄"   # 이름을 한 번도 안 누른 휴대폰
+    wait_confirm(pc, ['직원 확인 1/2 · 열어 봄 1', f'가짜하나 | 열어 봄 {opened} · 이름 안 누름', f'가짜둘 | 확인 {marked}', unknown])
     assert pc.locator('.day-confirm').is_visible()
     pc.click('#btn-edit')
     edit_cell(pc, 'tr.item [data-f="work"]', '가짜동 고친 상차림')
     pc.click('#btn-edit')
-    wait_confirm(pc, '직원 확인 0/2 · 아직: 가짜하나 · 가짜둘(고친 뒤 안 봄)')
+    entries = wait_board(test_db, share_key, lambda e: e.get(doc_id, {}).get('rows', [{}])[0].get('work') == '가짜동 고친 상차림')
+    edited = hm(pc, entries[doc_id]['at'])
+    wait_confirm(pc, ['직원 확인 0/2 · 아직 2', f'가짜하나 | 고친 뒤 안 봄 ({opened} 열어 봄 · {edited} 고침)',
+                      f'가짜둘 | 고친 뒤 안 봄 ({marked} 확인 · {edited} 고침)', unknown])
     pc.click('#btn-edit')
-    edit_cell(pc, 'tr.item [data-f="staff"]', '')                  # 담당이 비면(names 가 빈 목록) 줄이 없다
+    edit_cell(pc, 'tr.item [data-f="staff"]', '')                  # 담당이 비면(names 가 빈 목록) 이름 모르는 휴대폰 줄도 없다
     pc.click('#btn-edit')
-    wait_confirm(pc, '')
+    wait_confirm(pc, [])
     assert pc.locator('.day-confirm').is_hidden()
 
 
-def test_daily_confirm_line_only_on_screen(pc, repo_url, custom_token, test_db, made, share_key, tmp_path):
-    """확인 줄은 사장님 화면에서만 — 인쇄 · 저장 HTML(serialize) · 복사 글 · 직원 사진(카드)에는 없다.
-    다른 기기 고침으로 표를 다시 그려도(load) 줄이 남는다 (설계 3-4)."""
+SAVED_CONFIRM = """(h) => { const t = document.createElement('template'); t.innerHTML = h;
+    const p = t.content.querySelector('.day-confirm'); return p && [p.childElementCount, p.textContent]; }"""   # 저장 HTML 의 확인 칸 — [줄 수, 글자]
+
+
+def test_daily_confirm_line_only_on_screen(pc, repo_url, custom_token, test_db, made, share_key, share_opens, tmp_path):
+    """직원 확인 칸(요약 · 사람마다 한 줄 · 이름 모르는 휴대폰 줄)은 사장님 화면에서만 — 인쇄 · 저장 HTML(serialize) · 복사 글 ·
+    직원 사진(카드)에는 없다. 다른 기기 고침으로 표를 다시 그려도(load) 칸이 남는다 (설계 3-4 · 2026-11-30 설계 4절)."""
     pc.context.grant_permissions(['clipboard-read', 'clipboard-write'])
-    daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
+    doc_id = daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
+    unknown = f"이름 모르는 휴대폰 1대 · {hm(pc, put_open(share_opens, doc_id, 'devFakeU0001'))} 열어 봄"
     pc.click('#btn-edit')
     edit_cell(pc, 'tr.item [data-f="staff"]', '가짜하나')
     edit_cell(pc, 'tr.item [data-f="work"]', '가짜동 상차림')
     pc.click('#btn-edit')
-    line = '직원 확인 0/1 · 아직: 가짜하나'
-    wait_confirm(pc, line)
+    lines = ['직원 확인 0/1 · 아직 1', '가짜하나 | 아직', unknown]
+    wait_confirm(pc, lines)
     assert pc.locator('.day-confirm').is_visible()                 # 화면에는 보인다 (대조)
     pc.emulate_media(media='print')
     assert pc.locator('.day-confirm').is_hidden()
     pc.emulate_media(media='screen')
     saved = pc.evaluate('window.FoodbellDoc.serialize()')
-    assert '가짜하나' in saved and '직원 확인' not in saved
+    assert '가짜하나' in saved and '직원 확인' not in saved and '이름 모르는 휴대폰' not in saved
+    assert pc.evaluate(SAVED_CONFIRM, saved) == [0, '']             # 칸은 남되(옛 저장 HTML 과 같은 모양) 비어 있다
     pc.evaluate('(h) => window.FoodbellDoc.load(h)', saved)         # 표를 통째로 다시 그려도
-    assert pc.locator('.day-confirm').inner_text() == line
+    assert pc.evaluate(CONFIRM_LINES) == lines
     pc.click('#btn-copy')
     pc.locator('#btn-copy', has_text='복사됨').wait_for(timeout=5_000)
     text = pc.evaluate('navigator.clipboard.readText()')
-    assert '가짜하나' in text and '직원 확인' not in text
+    assert '가짜하나' in text and '직원 확인' not in text and '이름 모르는 휴대폰' not in text
     watch_shots(pc, 'root.textContent')
     save_pages(pc, tmp_path)
     shot = pc.evaluate('window.__shots')[0]
-    assert '가짜하나' in shot and '직원 확인' not in shot
+    assert '가짜하나' in shot and '직원 확인' not in shot and '이름 모르는 휴대폰' not in shot
 
 
 # ---------- 직원 확인 — 사장님 쪽 읽기 실패 (2026-11-18 보완 4번, 기록장 #121) ----------
@@ -1705,12 +1756,12 @@ def test_daily_confirm_error_line_only_on_screen(pc, repo_url, custom_token, tes
     edit_cell(pc, 'tr.item [data-f="staff"]', '가짜하나')
     edit_cell(pc, 'tr.item [data-f="work"]', '가짜동 상차림')
     pc.click('#btn-edit')
-    wait_confirm(pc, '직원 확인 0/1 · 아직: 가짜하나')                 # 읽히면 정상 줄 (대조)
+    wait_confirm(pc, ['직원 확인 0/1 · 아직 1', '가짜하나 | 아직'])     # 읽히면 정상 칸 (대조)
     wait_board(test_db, share_key, lambda e: e.get(doc_id, {}).get('rows', [{}])[0].get('work') == '가짜동 상차림')
-    pc.wait_for_timeout(2_000)                                     # 고친 것이 다 올라가 정상 줄이 더 안 바뀔 때까지
+    pc.wait_for_timeout(2_000)                                     # 고친 것이 다 올라가 정상 칸이 더 안 바뀔 때까지
     fail = f'{CONFIRM_FAIL} (permission-denied)'
     pc.evaluate("window.FoodbellDoc.showConfirm({ error: 'permission-denied' })")
-    wait_confirm(pc, fail)
+    wait_confirm(pc, [fail])
     assert pc.locator('.day-confirm').is_visible()
     pc.emulate_media(media='print')
     assert pc.locator('.day-confirm').is_hidden()
@@ -1729,16 +1780,18 @@ def test_daily_confirm_error_line_only_on_screen(pc, repo_url, custom_token, tes
 # 시험 프로젝트 규칙으로는 주인의 읽기 거부를 일으킬 수 없다 — config/share 는 주인이 읽을 수 있고 게시판 · 확인 기록은 누구나 읽는다.
 # 규칙을 옛것으로 올리는 것은 이 시험이 하지 않는다. 감싼 것 말고는 진짜 모듈이 그대로 돈다(store.js → doc-page.js → 화면).
 #   config = 암호(config/share) 읽기 거부 · board = 게시판 한 장 듣기 거부 · marks = 확인 기록 듣기 거부 · nokey = 암호가 없음(오류 아님)
+#   opens = 열어본 기록 듣기만 거부 — 실제 규칙이 화면 코드보다 늦게 올라간 경우 (2026-11-30 계획 Review Focus 4)
 FS_SHIM = """
 import * as real from '__REAL__';
 export * from '__REAL__';
 const mode = '__MODE__';
 const seen = (m) => { (globalThis.__fsShim ||= []).push(m); };
 const denied = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
-const marksQueries = new WeakSet();
+const watched = new WeakMap();   // 질의 → 'marks' | 'opens' (그 묶음을 읽는 질의)
 export function query(base, ...more) {
   const q = real.query(base, ...more);
-  if (String(base && base.path).endsWith('/marks')) marksQueries.add(q);
+  const tail = String(base && base.path).split('/').pop();
+  if (tail === 'marks' || tail === 'opens') watched.set(q, tail);
   return q;
 }
 export function getDoc(ref) {
@@ -1747,7 +1800,7 @@ export function getDoc(ref) {
   return real.getDoc(ref);
 }
 export function onSnapshot(ref, next, error) {
-  const hit = mode === 'marks' ? marksQueries.has(ref)
+  const hit = mode === 'marks' || mode === 'opens' ? watched.get(ref) === mode
     : mode === 'board' && ref && ref.type === 'document' && String(ref.path).startsWith('share/');
   if (!hit) return real.onSnapshot(ref, next, error);
   seen(mode);
@@ -1757,11 +1810,12 @@ export function onSnapshot(ref, next, error) {
 """
 
 
-@pytest.mark.parametrize('mode', ['config', 'board', 'marks', 'nokey'])
+@pytest.mark.parametrize('mode', ['config', 'board', 'marks', 'opens', 'nokey'])
 def test_daily_confirm_read_error_shows_line(browser, repo_url, custom_token, test_db, made, share_key, mode):
-    """사장님 화면이 확인 기록을 못 읽으면(암호 · 게시판 칸 · 확인 기록 셋 중 어느 것이든 오류) 확인 줄 자리에
-    '직원 확인 기록을 읽지 못했습니다 (permission-denied)'. 암호가 아예 없으면(게시판을 안 만든 상태) 오류가 아니라 아무것도 안 그린다 (대조 —
-    담당 이름이 있어 암호가 있었다면 '직원 확인 0/1 · …' 이 떴을 일정표)."""
+    """사장님 화면이 확인 기록을 못 읽으면(암호 · 게시판 칸 · 확인 기록 · 열어본 기록 넷 중 어느 것이든 오류) 확인 칸 자리에
+    '직원 확인 기록을 읽지 못했습니다 (permission-denied)' — 열어본 기록만 못 읽어도 조용히 비지 않는다(2026-11-30 Review Focus 4).
+    암호가 아예 없으면(게시판을 안 만든 상태) 오류가 아니라 아무것도 안 그린다 (대조 — 담당 이름이 있어 암호가 있었다면
+    '직원 확인 0/1 · …' 이 떴을 일정표)."""
     # 서비스워커가 모듈을 받으면 가로채기가 안 보여서 막는다. 시험 도우미 new_ctx 는 그대로 두고 여기서만 따로 연다
     ctx = browser.new_context(viewport={'width': 1280, 'height': 900}, service_workers='block')
     try:
@@ -1781,14 +1835,96 @@ def test_daily_confirm_read_error_shows_line(browser, repo_url, custom_token, te
         pg.wait_for_function('(m) => (window.__fsShim || []).includes(m)', arg=mode, timeout=20_000)   # 감싼 모듈이 그 읽기를 정말 받았다
         if mode == 'nokey':
             pg.wait_for_timeout(3_000)
-            wait_confirm(pg, '')
+            wait_confirm(pg, [])
             assert pg.locator('.day-confirm').is_hidden()
         else:
-            wait_confirm(pg, f'{CONFIRM_FAIL} (permission-denied)')
+            wait_confirm(pg, [f'{CONFIRM_FAIL} (permission-denied)'])
             assert pg.locator('.day-confirm').is_visible()
         assert errors == [], errors
     finally:
         ctx.close()
+
+
+# ---------- 열어본 기록 — 사장님 쪽 (설계 docs/superpowers/specs/2026-11-30-staff-open-log-design.md 3 · 4절) ----------
+
+OWNER_FLAG = "localStorage.getItem('foodbell-owner-device')"   # 사장님 브라우저 표시 — 있으면 직원 화면이 열어본 기록을 안 남긴다
+
+
+def test_daily_owner_flag_set_for_owner_only(pc, browser, repo_url, custom_token, test_db, made, share_key):
+    """주인으로 일정표 화면이 열려 직원 확인 칸을 받으면 그 브라우저에 사장님 표시(foodbell-owner-device = '1') — 같은 크롬으로
+    직원 화면을 열어도 기록이 안 늘게. 보기 명단(직원 계정)으로 열면 남기지 않는다 (로그인 방법은 test_body_role_marks_owner_and_viewer)."""
+    open_list(pc, repo_url, DAILY, custom_token(ALLOWED, allowed=True))
+    pc.wait_for_function("document.body.dataset.role === 'owner'", timeout=10_000)
+    assert pc.evaluate(OWNER_FLAG) is None                         # 목록만 연 동안은 없다 (대조)
+    doc_id = new_doc(pc, made)
+    pc.click('#btn-edit')
+    edit_cell(pc, 'tr.item [data-f="staff"]', '가짜하나')
+    edit_cell(pc, 'tr.item [data-f="work"]', '가짜동 상차림')
+    pc.click('#btn-edit')
+    wait_confirm(pc, ['직원 확인 0/1 · 아직 1', '가짜하나 | 아직'])
+    assert pc.evaluate(OWNER_FLAG) == '1'
+    ctx, staff = new_ctx(browser, phone=True)
+    try:
+        open_list(staff, repo_url, DAILY, custom_token(VIEWER, allowed=False, viewer=True))
+        staff.wait_for_function("document.body.dataset.role === 'viewer'", timeout=10_000)
+        staff.locator(f'#doc-rows .doc-row[data-id="{doc_id}"]').wait_for(timeout=15_000)
+        staff.click(f'#doc-rows .doc-row[data-id="{doc_id}"]')
+        wait_view(staff, 'doc')
+        staff.wait_for_timeout(4_000)                              # 주인이었다면 확인 칸을 받았을 만큼
+        assert staff.evaluate(OWNER_FLAG) is None
+        assert staff.errors == [], staff.errors
+    finally:
+        ctx.close()
+
+
+NAMES7 = ['가짜일', '가짜이', '가짜삼', '가짜사', '가짜오', '가짜육', '가짜칠']   # 실제 게시판처럼 세 글자 · 한 일정표 최대 7명 (가짜 이름)
+# 직원 확인 칸 재기 — 스크롤하지 않는다(기록장 #153). 칸과 그 안 요소 중 화면 밖으로 나가거나 자기 상자를 넘친 것 + 쪽 전체 가로 넘침,
+# 글자 있는 요소의 가장 작은 글자, 사진을 자를 칸 아래 끝
+CONFIRM_FIT = """() => {
+  const cw = document.documentElement.clientWidth;
+  const box = document.querySelector('.day-confirm');
+  const all = [box, ...box.querySelectorAll('*')];
+  const out = all.filter((e) => { const r = e.getBoundingClientRect();
+    return r.left < -0.5 || r.right > cw + 0.5 || e.scrollWidth > e.clientWidth + 1; });
+  const sizes = all.filter((e) => e.textContent.trim()).map((e) => parseFloat(getComputedStyle(e).fontSize));
+  return { cw, over: out.length + (document.documentElement.scrollWidth > cw ? 1 : 0), minfont: Math.min(...sizes),
+           bottom: Math.ceil(box.getBoundingClientRect().bottom + window.scrollY) };
+}"""
+
+
+def test_daily_confirm_rows_fit_phone(phone, repo_url, custom_token, test_db, made, share_key, share_marks, share_opens, tmp_path):
+    """휴대폰 폭 320(사장님 폰, 기록장 #142) · 360 · 390 에서 직원 확인 칸 — 이름 7개(세 글자) 네 가지 상태 + 이름 모르는 휴대폰 줄이
+    화면 밖으로 안 나가고 글자는 14px 이상. 가장 긴 줄 '고친 뒤 안 봄 (…)' 도 칸 안에서 줄을 바꾼다 (2026-11-30 설계 4절 그림 ①-B).
+    사진은 pytest 임시 폴더에 confirm-{폭}.png."""
+    doc_id = daily_new(phone, repo_url, custom_token(ALLOWED, allowed=True), made)
+    phone.click('#btn-edit')
+    edit_cell(phone, 'tr.item [data-f="staff"]', ' · '.join(NAMES7))
+    edit_cell(phone, 'tr.item [data-f="work"]', '가짜동 상차림')
+    phone.click('#btn-edit')
+    wait_board(test_db, share_key, lambda e: e.get(doc_id, {}).get('names') == NAMES7 and e[doc_id]['rows'][0]['work'] == '가짜동 상차림')
+    phone.wait_for_timeout(2_000)                                  # 고친 것이 다 올라갈 때까지 (아래 기록이 고친 뒤가 되게)
+    edited = board(test_db, share_key)[doc_id]['at']
+    before = edited - datetime.timedelta(hours=1)                  # 고치기 전 기록 → 고친 뒤 안 봄
+    ref = share_marks.document(f'{doc_id}~가짜일')
+    ref.set({'sid': doc_id, 'name': '가짜일', 'at': firestore.SERVER_TIMESTAMP})
+    share_marks.document(f'{doc_id}~가짜사').set({'sid': doc_id, 'name': '가짜사', 'at': before})
+    opened = put_open(share_opens, doc_id, 'devFakeB0001', '가짜이')
+    put_open(share_opens, doc_id, 'devFakeC0001', '가짜삼', at=before)
+    late = max(put_open(share_opens, doc_id, 'devFakeU0001'), put_open(share_opens, doc_id, 'devFakeU0002'))
+    e, b = hm(phone, edited), hm(phone, before)
+    wait_confirm(phone, ['직원 확인 1/7 · 열어 봄 1 · 아직 5', f"가짜일 | 확인 {hm(phone, ref.get().to_dict()['at'])}",
+                         f'가짜이 | 열어 봄 {hm(phone, opened)} · 이름 안 누름', f'가짜삼 | 고친 뒤 안 봄 ({b} 열어 봄 · {e} 고침)',
+                         f'가짜사 | 고친 뒤 안 봄 ({b} 확인 · {e} 고침)', '가짜오 | 아직', '가짜육 | 아직', '가짜칠 | 아직',
+                         f'이름 모르는 휴대폰 2대 · {hm(phone, late)} 열어 봄'])
+    for w in (320, 360, 390):
+        phone.set_viewport_size({'width': w, 'height': 844})
+        r = phone.evaluate(CONFIRM_FIT)
+        cw, n, f = r['cw'], r['over'], r['minfont']
+        print(f"CONFIRM_FIT w={w} cw={cw} overflow={n} minfont={f}")
+        phone.screenshot(path=str(tmp_path / f'confirm-{w}.png'), full_page=True,
+                         clip={'x': 0, 'y': 0, 'width': w, 'height': r['bottom'] + 16})
+        assert cw == w, (w, cw)
+        assert n == 0 and f >= 14, (w, r)
 
 
 def test_daily_view_place_opens_map_and_numbers_call(phone, repo_url, custom_token, made):
@@ -1816,7 +1952,7 @@ def test_daily_view_place_opens_map_and_numbers_call(phone, repo_url, custom_tok
 
 
 STAFF_NOTE = "전화 · 지도는 홈 화면의 '푸드벨 일정' 아이콘을 누르세요"      # 10-24 검토 반영 — 공지 링크는 사라진 적이 있다
-STAFF_LIKE = "확인은 '푸드벨 일정'에서 본인 이름을 눌러 주세요 · 고친 내용은 그 화면이 최신입니다"   # 11-24 — 확인은 이름 단추로(밤 9시 알림이 그 기록만 셈)
+STAFF_LIKE = "확인은 '푸드벨 일정'에서 본인 이름을 눌러 주세요 · 고친 내용은 그 화면이 최신입니다"   # 11-24 — 확인은 이름 단추로(밤 8시 알림이 그 기록만 셈)
 STAFF_HINT = "직원이시면 단톡방 공지의 '푸드벨 일정' 링크를 누르세요"
 
 

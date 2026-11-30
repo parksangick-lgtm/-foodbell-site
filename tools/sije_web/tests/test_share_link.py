@@ -27,12 +27,19 @@ def test_new_moves_marks_and_removes_old(test_db):
     at = datetime.datetime(2026, 11, 5, 7, 12, tzinfo=datetime.timezone.utc)
     mark = {'sid': 'docmark', 'name': '가짜하나', 'at': at}
     board.document(first).collection('marks').document('docmark~가짜하나').set(mark)
+    # 열어본 기록(share/{암호}/opens)도 같이 — 휴대폰표는 가짜 (설계 2026-11-30 6절)
+    opened = {'sid': 'docmark', 'dev': 'fakeDev_0001', 'name': '가짜하나', 'at': at}
+    board.document(first).collection('opens').document('docmark~fakeDev_0001').set(opened)
     second = share_link.new_key(test_db)
     try:
         assert list(board.document(first).collection('marks').list_documents()) == []   # 옛 링크로는 안 보인다
         assert board.document(second).collection('marks').document('docmark~가짜하나').get().to_dict() == mark
+        assert list(board.document(first).collection('opens').list_documents()) == []
+        assert board.document(second).collection('opens').document('docmark~fakeDev_0001').get().to_dict() == opened
     finally:
         board.document(second).collection('marks').document('docmark~가짜하나').delete()
+        board.document(second).collection('opens').document('docmark~fakeDev_0001').delete()
+        board.document(first).collection('opens').document('docmark~fakeDev_0001').delete()   # 고치기 전 코드면 옛 게시판에 남는다
         board.document(second).update({'entries': {}})                  # 다음 시험을 위해 비워 둔다
 
 
