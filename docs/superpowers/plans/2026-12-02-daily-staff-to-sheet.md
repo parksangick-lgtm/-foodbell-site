@@ -10,6 +10,9 @@
 
 **Tech Stack:** 정적 html + ES 모듈, Firebase Firestore 웹 SDK(`runTransaction`), 시험 — `node --test`(JS) · pytest + Playwright(서류 시험, 시험 프로젝트).
 
+**상태:** 계획서 사장님 확인함(12-02 "그렇게해줘"). 만들기는 `c:\galleypark` 에서 연 새 대화에서 관리자(`foodbell-manager`)가 —
+사무실 PC 의 휴대폰용 PDF 다시 그리기(12-02 21:16 시작)가 끝난 뒤에(같은 PC 부하로 시험이 가짜 실패하지 않게). 올리기 직전에 사장님께 한 번 더 여쭘(Task 4 Step 4).
+
 **Spec:** `docs/superpowers/specs/2026-12-01-daily-staff-to-sheet-design.md` (사장님 확인함 12-01). 6절 가정 셋은 12-02 사무실에서 확인 끝 —
 `C:\dev\vibe-study\skill-observations\evidence\2026-12-02-daily-staff-counts\`(`assume12-output.txt` · `count-output.txt`).
 
