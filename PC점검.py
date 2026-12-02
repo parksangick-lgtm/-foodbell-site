@@ -183,13 +183,14 @@ def claude_tools():
     _, out, _ = run([exe, 'plugin', 'list'], timeout=120)
     names = re.findall(r'❯ (\S+)', out)
     states = re.findall(r'Status: (.+)', out)
-    failed = [n for n, s in zip(names, states) if 'enabled' not in s and 'disabled' not in s]
+    # 'loaded' 는 계정 묶음(@synced)이 정상으로 올라온 상태 — '이상'으로 세지 않는다 (2026-12-02 사무실 · 노트북 헛경보 park-skills@synced)
+    failed = [n for n, s in zip(names, states) if 'enabled' not in s and 'disabled' not in s and 'loaded' not in s]
     plist = DEV / 'vibe-study' / 'tools' / '플러그인-설치.ps1'
     ptext = plist.read_text(encoding='utf-8-sig') if plist.exists() else ''
     # @builtin 은 클로드 코드에 딸려 오는 기본 플러그인 — 설치 목록에 없는 것이 정상이라 뺀다 (2026-11-30 사무실 5개 · 집 2개 헛경보)
     off_list = [n for n, s in zip(names, states) if 'enabled' in s and not n.endswith('@builtin') and n.split('@')[0] not in ptext]
     row('클로드', '플러그인', '문제' if failed else '정상',
-        f'켜짐 {sum("enabled" in s for s in states)} · 꺼짐 {sum("disabled" in s for s in states)}' + (f' · 이상: {failed}' if failed else ''))
+        f'켜짐 {sum("enabled" in s or "loaded" in s for s in states)} · 꺼짐 {sum("disabled" in s for s in states)}' + (f' · 이상: {failed}' if failed else ''))
     if off_list:
         row('클로드', '플러그인 설치 목록', '확인', f'이 PC 에만 켜져 있고 플러그인-설치.ps1 에 없음: {", ".join(off_list)} — 다른 PC 에는 안 깔림')
 
