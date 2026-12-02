@@ -12,6 +12,7 @@
 
 **상태:** 계획서 사장님 확인함(12-02 "그렇게해줘"). 만들기는 `c:\galleypark` 에서 연 새 대화에서 관리자(`foodbell-manager`)가 —
 사무실 PC 의 휴대폰용 PDF 다시 그리기(12-02 21:16 시작)가 끝난 뒤에(같은 PC 부하로 시험이 가짜 실패하지 않게). 올리기 직전에 사장님께 한 번 더 여쭘(Task 4 Step 4).
+**12-03 사무실:** Task 1 ~ 4 Step 3 · Task 5 만듦(JS 146 · 서류 시험 241 통과, 320 넘침 0). 사장님 "지금 올리기" — 남긴 드문 경우: 두 기기에서 같은 줄을 고치고 앞 기기가 못 적고 떠나면, 앞 기기를 다시 열 때 옛 담당이 적힐 수 있음(추정, 관리자 보고 R1). 남은 것: Step 5 배포 확인 · Step 6 첫 실제 사용 뒤 확인(실제 저장소 읽기 — 그때 사장님께 여쭘).
 
 **Spec:** `docs/superpowers/specs/2026-12-01-daily-staff-to-sheet-design.md` (사장님 확인함 12-01). 6절 가정 셋은 12-02 사무실에서 확인 끝 —
 `C:\dev\vibe-study\skill-observations\evidence\2026-12-02-daily-staff-counts\`(`assume12-output.txt` · `count-output.txt`).
@@ -143,6 +144,25 @@
   **답을 끝내기 전에** 시험 결과(수)와 함께 "올릴까요?" 를 묻는다. 아니면 바뀐 파일을 저장소 밖으로 옮겨 둔다.
 - [ ] **Step 5: (자동 저장으로 올라간 뒤)** 배포 확인 — `daily-schedule.html` 에 `staff-car.js?v=1`, `doc-page.js?v=21` 이 서버에 있는지 `curl` 로(스킬 4절).
 - [ ] **Step 6: 첫 실제 사용 뒤** — 사장님이 일정표에서 담당을 적으신 뒤 5분쯤 지나: 그 행사 내역서 담당 칸 · 담당자 링크 · 휴대폰용 PDF 에 이름, `확정 (인쇄 전)` 폴더 개수가 늘지 않았는지(전후 개수).
+
+### Task 5: 빈틈 둘 막기 (12-03 사무실 — 사장님 결정 "두 빈틈 고친 뒤 올리기", ②는 "장소 칸을 고치면 끊기")
+
+Task 1 ~ 4 Step 3 끝난 뒤 검토에서 나온 빈틈(관리자 보고 5칸 2 · 3번). 올리기(Task 4 Step 4)는 이 과제가 끝난 뒤.
+
+**Files:** `daily-schedule.html`, `js/docs/doc-page.js`(목록 단추에 '떠나기 전' 차례 하나 — 캐시 `doc-page.js?v=21` → `22`, 부르는 html 전부), `tools/sije_web/tests/test_doc_pages.py`
+
+- 빈틈 ① — 담당 칸에 이름을 치고 바로(2초 안) '목록' 을 누르면 지금은 안 적힌다(포커스가 칸에 있는 동안 건너뛰고, 칸을 떠나면 2초 뒤라 그 사이 페이지가 넘어감).
+  - '목록' 을 누르면 기다리던 담당 적기를 **바로** 하고, 일정표 저장과 함께 기다린 뒤 넘어간다. 끊긴 곳에서는 지금처럼 오래 붙잡지 않는다(일정표 저장과 같은 `atMost` 한도).
+  - 일정표를 **열 때**(주인 · 서류가 그려진 뒤) 한 번 `syncStaff` — 창을 닫아 못 적은 것을 다음에 열 때 적는다(칸을 고치지 않아도).
+  - 시험: `test_daily_staff_list_button_right_after_typing`(이름을 치고 기다리지 않고 '목록' → 그 행사 `staffCar` 가 새 값) ·
+    `test_daily_staff_written_on_reopen`(쓰기가 안 된 채 떠난 일정표 — 예: 가짜 `writeStaffCar` 로 막고 떠남 — 를 다시 열면 칸을 안 고쳐도 적힘) ·
+    `test_daily_staff_list_button_not_stuck`(`writeStaffCar` 가 끝나지 않는 가짜일 때도 '목록' 이 한도 안에 넘어감).
+- 빈틈 ② — 불러온 줄을 덮어써서 다른 일로 쓰면 원래 행사 내역서에 적힌다.
+  - 불러온 줄(`data-ev`)의 **장소 칸(`data-f="place"`) 글자를 고치면** 그 자리에서 이음을 뗀다(`input`). 장소 오타만 고쳐도 끊긴다 — 사장님이 고르신 안전한 쪽.
+  - 시험: `test_daily_staff_place_edit_unlinks` — 불러온 줄의 장소를 고치고 담당도 고침 → 그 행사 `updatedAt` 그대로(대조 줄은 적힘, '안 적힘' 시험 규칙대로).
+- 빨간 실행에서 '안 적힘' 시험이 대조 줄 기다리기에서 빨간지, 초록 뒤 새 보호 줄(장소 고치면 끊기)을 한 번 꺼서 보호 assert 에서 빨간지(#169).
+- 시험 범위: 새 시험 + `-k "daily_staff"` → `doc-page.js` 를 고쳤으므로 `test_doc_pages.py` 파일 전체 + `test_selector_trap.py` + JS 전체. 429 규칙 그대로.
+- 화면: `서류최종점검.py --width 320 daily-schedule.html` 한 번(서류 시험이 다 끝난 뒤).
 
 ## 보조 규칙 점검 (superpowers-extras 2절)
 

@@ -330,3 +330,13 @@ def test_save_state_reaches_disk_before_replacing(tmp_path, monkeypatch):
     save_state(tmp_path / 'state.json', {'a': 1})
     assert order == ['fsync', 'replace']
     assert load_state(tmp_path / 'state.json') == {'a': 1}
+
+
+def test_folder_keeps_confirmed_when_printed_equals_updated():
+    """일정표가 '인쇄함' 행사에 담당을 적을 때 printedAt 과 updatedAt 을 같은 서버 시각으로 쓴다 — 그래도 '확정' 폴더에 남는다."""
+    import datetime
+    from tools.sije_web.pdf_sync import folder
+    t = datetime.datetime(2026, 12, 2, 12, 34, 56, 789012, tzinfo=datetime.timezone.utc)
+    assert folder(fake_event(updatedAt=t, printedAt=t)) == '확정'
+    later = t + datetime.timedelta(microseconds=1)
+    assert folder(fake_event(updatedAt=later, printedAt=t)) == '확정 (인쇄 전)'

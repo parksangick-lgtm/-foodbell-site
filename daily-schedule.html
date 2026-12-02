@@ -533,6 +533,7 @@ import { parseOrder } from './js/docs/order-text.js?v=4';
 import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from './js/docs/cards.js?v=5';
 import { staffNames, staffView, staffSummary, staffRowText, unknownText } from './js/docs/confirm.js?v=2';
 import { parseAmount } from './js/docs/handoff.js?v=8';   // 확정 행사 불러오기의 금액 — 다른 서류 잇기와 같은 내역서 규칙 (doc-page.js 와 같은 주소)
+import { splitCar, joinCar } from './js/docs/staff-car.js?v=1';
 
 const SITE = 'https://foodbell.kr/';
 const PAGE_URL = 'https://foodbell.kr/daily-schedule.html';
@@ -726,8 +727,9 @@ function serialize() {
   placesPlain(c);
   return c.innerHTML;
 }
-/* 저장은 공통 부품(js/docs/doc-page.js)이 웹 저장소로 한다 — 이 화면은 "바뀌었다"고만 알린다 */
-function save() { const D = window.FoodbellDoc; if (D && D.onSave) D.onSave(); }
+/* 저장은 공통 부품(js/docs/doc-page.js)이 웹 저장소로 한다 — 이 화면은 "바뀌었다"고만 알린다.
+   불러온 줄의 담당 · 차량을 내역서에 적는 것도 저장 때 (queueStaffSync — 아래 '담당 · 차량 → 내역서') */
+function save() { const D = window.FoodbellDoc; if (D && D.onSave) D.onSave(); queueStaffSync(); }
 
 /* ---------- 편집 모드: 줄 삭제 · 줄 추가 버튼 ---------- */
 const ROW_HTML = sheet.querySelector('tr.item').innerHTML;
@@ -1111,6 +1113,9 @@ function fillRows(rows) {
       const f = String(u).replace('_', '-');
       if (PHOTO_FIELDS.includes(f)) tr.querySelector(`[data-f="${f}"]`)?.classList.add('ai-unsure');
     }
+    // 확정 행사로 채운 줄 — 행사 id 와 지금 담당 · 차량 글을 남긴다(담당 → 내역서, syncStaff). 아니면(사진) 그 빈 줄에 남은 옛 이음을 뗀다
+    if (r.ev) { tr.dataset.ev = r.ev; tr.dataset.evCar = joinCar(field(tr, 'staff'), field(tr, 'car')); }
+    else { delete tr.dataset.ev; delete tr.dataset.evCar; }
     foldMeet(tr);   // 장례 칸에 글자가 들어갔으면 편다
     n++;
   }
@@ -1180,14 +1185,9 @@ function eventsButton() {
   const b = el('button', 'btn-mini btn-events', EVENTS_LABEL); b.type = 'button';
   td.firstElementChild.after(b);   // '줄 추가' 바로 아래 — 사진으로 채우기는 준비 답이 늦게 오면 맨 끝에 붙는다
 }
-/* 내역서의 담당·차량 한 칸 → [담당, 차량]. '·' · ',' · '/' 로 나눈 조각 중 '1호차' 꼴만 차량, 나머지는 담당(직원 확인 이름이 된다) */
-function splitCar(text) {
-  const parts = text.split(/\s*[·,/]\s*/).filter(Boolean);
-  const car = (p) => /^\d+\s*호\s*차$/.test(p);
-  return [parts.filter((p) => !car(p)).join(' · '), parts.filter(car).join(' · ')];
-}
-/* 행사 한 건 → 일정표 한 줄(fillRows 가 받는 꼴). 식사(20인분)는 인원 칸에 넣지 않는다 — 인원 × 단가로 곱해져 금액이 틀어진다 */
-function eventRow(ev) {
+/* 행사 한 건 → 일정표 한 줄(fillRows 가 받는 꼴). 식사(20인분)는 인원 칸에 넣지 않는다 — 인원 × 단가로 곱해져 금액이 틀어진다.
+   ev = 행사 id — 그 줄과 내역서를 잇는다(담당 → 내역서) */
+function eventRow(ev, id) {
   const s = (k) => (typeof ev[k] === 'string' ? ev[k].trim() : '');
   const [staff, car] = splitCar(s('staffCar'));
   const tels = (Array.isArray(ev.contacts) ? ev.contacts : []).map((t) => clean(String(t))).filter(Boolean);
@@ -1199,6 +1199,7 @@ function eventRow(ev) {
     work: [s('setting'), san && !san.startsWith('없') ? (san.includes('산신제') ? san : `산신제 ${san}`) : ''].filter(Boolean).join(' · '),
     price: won ? `${fmt(won)}원` : s('amount'),
     memo: [s('meal') && `식사 ${s('meal')}`, s('arriveTime') && `도착 ${s('arriveTime')}`, s('mustDo'), s('memo')].filter(Boolean).join('\n'),
+    ev: id,
   };
 }
 const squash = (t) => String(t || '').replace(/\s+/g, '');
@@ -1206,7 +1207,7 @@ const digits = (t) => String(t || '').replace(/\D/g, '');
 /* a 가 b 안에 있나 — a 가 숫자로 시작 · 끝나면 그 옆이 숫자가 아니어야('7-1' 은 '7-10' 안에 없다) */
 const inside = (a, b) => new RegExp((/^\d/.test(a) ? '(?:^|\\D)' : '') + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   + (/\d$/.test(a) ? '(?!\\d)' : '')).test(b);
-/* 일정표 날짜의 확정 행사 중 이 일정표에 아직 없는 것, 시간 순 — 단추와 '새 일정표를 만들 때 묻기'가 같이 쓴다. 못 읽으면 알리고 null */
+/* 일정표 날짜의 확정 행사 중 이 일정표에 아직 없는 것, 시간 순 [{ id, ev }] — 단추와 '새 일정표를 만들 때 묻기'가 같이 쓴다. 못 읽으면 알리고 null */
 async function newEvents() {
   let list;
   try { list = await window.FoodbellDoc.eventsOn(ymd()); }
@@ -1218,14 +1219,14 @@ async function newEvents() {
   const samePlace = (p) => { const q = squash(p); return q.length >= 2 && places.some((x) => inside(q, x) || inside(x, q)); };
   const have = (ev) => [ev.titlePlace, ev.place].some(samePlace)
     || (Array.isArray(ev.contacts) ? ev.contacts : []).some((t) => digits(t).length >= 8 && tels.some((x) => x.includes(digits(t))));
-  return (list || []).map((x) => x && x.ev).filter((ev) => ev && ev.status === '확정' && !have(ev))
-    .sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''), 'ko', { numeric: true }));
+  return (list || []).filter((x) => x && x.ev && x.ev.status === '확정' && !have(x.ev))
+    .sort((a, b) => String(a.ev.time || '').localeCompare(String(b.ev.time || ''), 'ko', { numeric: true }));
 }
 async function loadEvents() {
   if (!parseDay(getText('date'))) { toast('날짜를 못 읽어 불러오지 못했습니다'); return; }
   const todo = await newEvents();
   if (!todo) return;
-  const n = todo.length ? fillRows(todo.map(eventRow)) : 0;
+  const n = todo.length ? fillRows(todo.map(({ id, ev }) => eventRow(ev, id))) : 0;
   toast(n ? `${n}줄 불러왔습니다` : '불러올 확정 행사가 없습니다');
 }
 
@@ -1249,14 +1250,61 @@ async function offerEvents() {
   if (!todo || !todo.length || getText('date') !== day
     || Array.prototype.some.call(sheet.querySelectorAll('tr.item'), filled)) return;
   if (!window.confirm(`${label()} 확정 행사 ${todo.length}건이 있습니다.\n\n[확인] 일정표에 불러오기\n[취소] 빈 일정표로 두기`)) return;
-  toast(`${fillRows(todo.map(eventRow))}줄 불러왔습니다`);
+  toast(`${fillRows(todo.map(({ id, ev }) => eventRow(ev, id)))}줄 불러왔습니다`);
 }
 // 공통 부품이 서류를 그리고 화면을 'doc' 으로 바꾸는 순간 한 번 본다(역할은 그 전에 적혀 있다)
 new MutationObserver((_, ob) => {
   if (body.dataset.docView !== 'doc') return;
   ob.disconnect();
   offerEvents();
+  syncStaff();   // 열 때 한 번 — 창을 닫아 · 끊겨 못 적고 떠난 담당을 칸을 안 고쳐도 적는다(아래 '담당 · 차량 → 내역서', 12-03)
 }).observe(body, { attributes: true, attributeFilter: ['data-doc-view'] });
+
+/* ---------- 담당 · 차량 → 내역서 (주인만, 2026-12-02 설계 docs/superpowers/specs/2026-12-01-daily-staff-to-sheet-design.md 3 · 4절) ----------
+   '확정 행사 불러오기' 로 채운 줄에는 행사 id(data-ev)와 마지막으로 내역서와 맞춘 담당 · 차량 글(data-ev-car)이 남는다(fillRows — 저장 HTML 에도).
+   일정표가 저장될 때 2초 모았다가, 담당 · 차량 글이 그 값에서 달라진 줄만 내역서 staffCar 에 적는다(공통 부품의 writeStaffCar — 인쇄한 행사는 '인쇄함' 그대로).
+   손으로 친 줄 · 사진으로 채운 줄은 표시가 없어 안 적고, 연기 · 취소 줄도 안 적고, 다 비운 줄은 이음을 뗀다. 치는 중인 담당 · 차량 칸의 줄은 칸을 떠날 때.
+   못 적으면 알림 한 줄(실패가 이어지는 동안 한 번) — 다음 저장 때 다시 해 본다. 일정표 저장은 막지 않는다. 잘 적히면 알림 없음 */
+const STAFF_WAIT = 2000;
+let staffTimer = null;
+let staffBusy = null;      // 적는 중(끝나면 풀리는 약속) — 겹쳐 돌지 않게, 그동안 온 차례는 끝난 뒤로 미룬다
+let staffFailed = false;   // 못 적음을 알렸다 — 한 번이라도 잘 적힐 때까지 다시 안 알린다
+function queueStaffSync() { clearTimeout(staffTimer); staffTimer = setTimeout(syncStaff, STAFF_WAIT); }
+async function syncStaff(leaving) {
+  const D = window.FoodbellDoc;
+  if (body.dataset.role !== 'owner' || !D || typeof D.writeStaffCar !== 'function') return;
+  if (staffBusy) { queueStaffSync(); return; }
+  let done;
+  staffBusy = new Promise((ok) => { done = ok; });
+  let changed = false, wrote = false, err = null;
+  try {
+    for (const tr of sheet.querySelectorAll('tr.item[data-ev]')) {
+      if (!filled(tr)) { delete tr.dataset.ev; delete tr.dataset.evCar; changed = true; continue; }   // 다 비운 줄 — 다른 일을 쳐도 옛 행사에 안 적히게
+      if (tr.dataset.state) continue;                                   // 연기 · 취소 줄은 내역서를 건드리지 않는다
+      const a = document.activeElement;
+      if (!leaving && a && tr.contains(a) && a.matches('[data-f="staff"], [data-f="car"]')) continue;   // 치는 중 — 칸을 떠날 때(focusout) 다시. 쪽을 떠날 때는 적는다
+      const text = joinCar(field(tr, 'staff'), field(tr, 'car'));
+      if (text === tr.dataset.evCar) continue;                          // 마지막으로 맞춘 값 그대로 — 안 적는다
+      try { await D.writeStaffCar(tr.dataset.ev, text); tr.dataset.evCar = text; changed = wrote = true; }
+      catch (e) { err = err || e || {}; }
+    }
+  } finally { staffBusy = null; done(); }
+  if (changed) save();   // 바뀐 표시를 저장 — 다음 차례는 할 것이 없어 끝난다
+  if (err) {
+    if (!staffFailed) toast(`내역서에 담당을 적지 못했습니다 (${err.code || err.name || '알 수 없음'})`);
+    staffFailed = true;
+  } else if (wrote) staffFailed = false;
+}
+sheet.addEventListener('focusout', (e) => {
+  if (e.target.matches?.('tr.item [data-f="staff"], tr.item [data-f="car"]')) queueStaffSync();
+});
+// 손으로 줄을 다 비우면 그 자리에서 이음을 뗀다 — 위 차례(2초 뒤)만 기다리면, 비우고 바로 다른 일을 칠 때 옛 행사 내역서에 적혔다(시험 test_daily_staff_cleared_row_unlinks)
+sheet.addEventListener('input', (e) => {
+  const tr = e.target.closest?.('tr.item[data-ev]');
+  if (tr && !filled(tr)) { delete tr.dataset.ev; delete tr.dataset.evCar; }
+  // 장소 칸 글자를 고쳐도 뗀다 — 덮어써서 다른 일로 쓰면 원래 행사 내역서에 적혔다(사장님 12-03 결정 — 장소 오타만 고쳐도 끊김)
+  if (tr && e.target.closest('[data-f="place"]')) { delete tr.dataset.ev; delete tr.dataset.evCar; }
+});
 
 /* ---------- 담당 이름 단추 (편집 중 · 담당 칸을 누르면 그 칸 아래, 2026-11-18 보완 5번) ----------
    최근 일정표 20장의 담당 글자(photoHints — 사진으로 채우기와 같은 출처)를 staffNames 로 나눠 한 번씩. 처음 누를 때 한 번만 읽어 두고 다시 쓴다
@@ -1524,6 +1572,8 @@ window.FoodbellDoc = {
     drawConfirm();
   },
   editing() { return body.classList.contains('editing'); },
+  // '목록' 을 누르면 공통 부품이 먼저 부른다 — 기다리던 담당 적기를 바로(치는 중인 칸의 줄도), 적는 중이면 그것이 끝난 뒤 한 번 더 (12-03)
+  beforeLeave() { clearTimeout(staffTimer); return staffBusy ? staffBusy.then(() => syncStaff(true)) : syncStaff(true); },
   onSave: null,
 };
 fillFresh();
@@ -1532,6 +1582,6 @@ fillFresh();
 // 인터넷이 없어도 한 번 열어 본 목록 · 서류가 열리게 (sw.js)
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 </script>
-<script type="module" src="js/docs/doc-page.js?v=20"></script>
+<script type="module" src="js/docs/doc-page.js?v=22"></script>
 </body>
 </html>

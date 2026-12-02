@@ -8,8 +8,8 @@ import {
 import { dashTelsIn } from './phone.js';
 import {
   initStore, onUser, signIn, signInForTest, signOutUser, watchDocs, watchDoc, createDoc, saveDoc, removeDoc, atMost, myRole, publishShare,
-  idToken, recentDocs, watchConfirm, eventsOn,
-} from '../sije/store.js?v=7';   // 판 번호 — 옛 store.js 저장본과 섞이면 새 이름을 못 찾아 서류가 통째로 안 뜬다(2026-11-03 최종 검토). store.js 를 고치면 올린다
+  idToken, recentDocs, watchConfirm, eventsOn, writeStaffCar,
+} from '../sije/store.js?v=8';   // 판 번호 — 옛 store.js 저장본과 섞이면 새 이름을 못 찾아 서류가 통째로 안 뜬다(2026-11-03 최종 검토). store.js 를 고치면 올린다
 
 const D = window.FoodbellDoc;
 const { title, noun } = KINDS[D.kind];
@@ -211,6 +211,7 @@ D.onSave = () => {
 D.idToken = idToken;
 D.recentDocs = (n) => recentDocs(D.kind, n);
 D.eventsOn = eventsOn;   // 일일 일정표 '확정 행사 불러오기' (2026-11-18 보완 11번) — 날짜 하나의 시제 행사를 한 번 읽는다
+D.writeStaffCar = writeStaffCar;
 
 function flush() {
   clearTimeout(timer);
@@ -355,8 +356,11 @@ $('doc-sign-out').addEventListener('click', () => signOutUser());
 $('doc-back').addEventListener('click', () => { location.href = listUrl; });
 // 목록으로 넘어가기 전에 고친 것을 올린다 — 페이지가 넘어가면 보내던 것이 끊긴다 (끊긴 곳에서는 3초까지만 기다림)
 document.getElementById('btn-list')?.addEventListener('click', async () => {
+  // 화면이 beforeLeave 를 내주면(일정표 — 담당을 내역서에, 12-03) 바로 시작하고, 끝나면(실패도) 그 뒤 바뀐 것을 한 번 더 올린다 — 저장과 같은 한도로 함께 기다린다
+  const leaving = D.beforeLeave?.().catch(() => {}).then(() => flush());
   const saving = dropUntouched() ?? flush();   // 안 고친 새 서류면 지우고, 아니면 고친 것을 올린다
-  if (saving && navigator.onLine) await atMost(saving);
+  const both = leaving ? Promise.all([saving, leaving]) : saving;
+  if (both && navigator.onLine) await atMost(both);
   location.href = listUrl;
 });
 

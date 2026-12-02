@@ -3,6 +3,7 @@
 // 오프라인 저장을 켜 둔다: 열어 본 적 있는 행사는 인터넷 없이도 열리고, 고친 것은 연결되면 올라간다.
 import { SDK, projectConfig } from './firebase-config.js';
 import { newEventFromTemplate } from './model.js?v=2';   // 부르는 곳 모두 같은 주소 — 고치면 전부 올린다
+import { staffCarPatch } from '../docs/staff-car.js?v=1';   // 일일 일정표(daily-schedule.html)와 같은 주소 — 고치면 둘 다 올린다
 // 이 파일을 고치면 부르는 곳(doc-page.js · list-page.js · sheet-page.js · 시험 test_sheet_page.py)의 store.js?v= 를 같이 올린다
 
 const CDN = `https://www.gstatic.com/firebasejs/${SDK}`;
@@ -99,6 +100,16 @@ export function ensureViewKey(id, makeKey) {
     const key = makeKey();
     tx.update(ref, { viewKey: key });
     return key;
+  });
+}
+
+// 내역서 담당·차량(staffCar) 적기 — 인쇄한 행사는 printedAt 을 updatedAt 과 같은 서버 시각으로 같이 올려 사무실 PC pdf_sync.printed 가 계속 '인쇄함' 으로 본다 (설계 12-01 3절 4번)
+export function writeStaffCar(id, text) {
+  const ref = fs.doc(db, 'events', id);
+  return fs.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw Object.assign(new Error('행사가 없습니다'), { code: 'not-found' });
+    tx.update(ref, staffCarPatch(snap.data(), text, fs.serverTimestamp()));
   });
 }
 

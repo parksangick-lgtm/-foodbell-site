@@ -3503,3 +3503,418 @@ def test_daily_new_no_offer_without_confirmed_events(pc, repo_url, custom_token,
     assert offers(pc, asked, wait=3_000) == []
     assert pc.locator('#toast').is_hidden()
     assert [p for p in places_of(pc) if p] == []
+
+
+# ---------- 일정표 담당 → 내역서 (2026-12-02) ----------
+# 설계 docs/superpowers/specs/2026-12-01-daily-staff-to-sheet-design.md 3 · 4절, 계획 docs/superpowers/plans/2026-12-02-daily-staff-to-sheet.md Task 3.
+# '확정 행사 불러오기' 로 채운 줄의 담당 · 차량이 바뀌면, 일정표가 저장될 때(2초 모아서 — 치는 중인 담당 · 차량 칸은 건너뜀) 그 행사 내역서 staffCar 에 적는다.
+# '안 적힘' 시험은 같은 일정표에 적혀야 하는 대조 줄을 보호할 줄보다 아래에 두고(위에서부터 차례로 적는다) 대조가 적힌 것을 기다린 뒤
+# 보호할 행사의 staffCar · updatedAt 이 그대로인지 본다 — 기능이 없어도 '안 적힘' 은 맞으니 대조가 있어야 뜻이 있다(기록장 #169).
+# 최근 일정표(날짜 물음 · 이름 단추가 읽는 것)는 가짜로(fake_recent) — 시험 저장소 읽기를 아낀다. 날짜는 ev_day(330 ~ 343), 시험마다 하루.
+
+T0 = datetime.datetime(2026, 11, 20, 9, 0, 0, 123456, tzinfo=datetime.timezone.utc)   # 행사 문서에 넣는 시각(인쇄 · 고친 시각)
+OUTSIDE = 'thead th'                                                                    # '칸 밖' — 표 머리(글 칸 아님)
+
+
+def ev_doc(test_db, ev_id):
+    return test_db.collection('events').document(ev_id).get().to_dict() or {}
+
+
+def staff_written(test_db, ev_id, text):
+    """그 행사 staffCar 가 text 가 될 때까지 — 그때 문서(dict)."""
+    ref = test_db.collection('events').document(ev_id)
+    return wait_db(ref, lambda s: (s.to_dict() or {}).get('staffCar') == text).to_dict()
+
+
+def staff_new(pc, repo_url, custom_token, made, day):
+    """새 일정표 → 최근 일정표는 가짜(빈 목록) → 편집 → 날짜를 day 로. 그 일정표 id."""
+    doc_id = daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
+    fake_recent(pc, [])
+    pc.click('#btn-edit')
+    edit_cell(pc, '[data-k="date"]', kr_date(day))
+    return doc_id
+
+
+def test_daily_staff_writes_staffcar(pc, repo_url, custom_token, test_db, made, put_events):
+    """불러온 줄의 담당을 고치고 칸 밖을 누르면 그 행사 내역서 staffCar = 담당 · 차량(차량은 그대로).
+    맞춘 글은 줄 표시(data-ev-car)에도 남아 일정표와 같이 저장된다. 잘 적히면 알림이 없다."""
+    day = ev_day(330)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜담당동 30-1', place='', contacts=['010-0000-3301'],
+                   staffCar='가짜하나 · 1호차')
+    doc_id = staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜둘')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, a, '가짜둘 · 1호차')
+    wait_db(test_db.collection('docs').document(doc_id),
+            lambda s: 'data-ev-car="가짜둘 · 1호차"' in (s.to_dict() or {}).get('html', ''))
+    assert '내역서에' not in (pc.locator('#toast').text_content() or '')
+
+
+def test_daily_staff_keeps_printed(pc, repo_url, custom_token, test_db, made, put_events):
+    """'인쇄함'(printedAt == updatedAt) 행사에 적으면 printedAt 과 updatedAt 을 같은 새 시각으로 — 사무실 PC(pdf_sync.folder)가
+    계속 '확정' 폴더로 본다(설계 3절 4번)."""
+    from tools.sije_web.pdf_sync import folder
+    day = ev_day(331)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜담당동 31-1', place='', contacts=['010-0000-3311'],
+                   staffCar='가짜하나 · 1호차', printedAt=T0, updatedAt=T0)
+    assert folder(ev_doc(test_db, a)) == '확정'                                    # 넣은 그대로 — 인쇄함
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜둘')
+    pc.locator(OUTSIDE).first.click()
+    got = staff_written(test_db, a, '가짜둘 · 1호차')
+    assert got['printedAt'] == got['updatedAt'] and got['updatedAt'] > T0, (got['printedAt'], got['updatedAt'])
+    assert folder(got) == '확정'
+
+
+def test_daily_staff_unprinted_stays_unprinted(pc, repo_url, custom_token, test_db, made, put_events):
+    """인쇄 표시가 없는 행사 — 적은 뒤에도 printedAt 이 생기지 않는다('인쇄함' 으로 안 바뀐다, 설계 4절 실패 기준)."""
+    from tools.sije_web.pdf_sync import folder
+    day = ev_day(332)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜담당동 32-1', place='', contacts=['010-0000-3321'],
+                   staffCar='가짜하나 · 1호차')
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜둘')
+    pc.locator(OUTSIDE).first.click()
+    got = staff_written(test_db, a, '가짜둘 · 1호차')
+    assert 'printedAt' not in got and got.get('updatedAt'), sorted(got)
+    assert folder(got) == '확정 (인쇄 전)'
+
+
+def test_daily_staff_edited_after_print_keeps_printedat(pc, repo_url, custom_token, test_db, made, put_events):
+    """인쇄 뒤 이미 고친 행사(printedAt < updatedAt) — 적은 뒤에도 printedAt 은 넣은 값 그대로, 폴더는 '확정 (인쇄 전)' 그대로."""
+    from tools.sije_web.pdf_sync import folder
+    day = ev_day(333)
+    up = T0 + datetime.timedelta(hours=1)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜담당동 33-1', place='', contacts=['010-0000-3331'],
+                   staffCar='가짜하나 · 1호차', printedAt=T0, updatedAt=up)
+    assert folder(ev_doc(test_db, a)) == '확정 (인쇄 전)'
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜둘')
+    pc.locator(OUTSIDE).first.click()
+    got = staff_written(test_db, a, '가짜둘 · 1호차')
+    assert got['printedAt'] == T0 and got['updatedAt'] > up, (got['printedAt'], got['updatedAt'])
+    assert folder(got) == '확정 (인쇄 전)'
+
+
+def test_daily_staff_hand_and_held_rows_untouched(pc, repo_url, custom_token, test_db, made, put_events):
+    """손으로 친 줄(장소가 행사와 같아도 — 짐작해 잇지 않는다) · 연기 표시한 불러온 줄은 담당을 고쳐도 내역서에 안 적는다(설계 4절).
+    대조: 그 아래 불러온 줄의 담당은 적힌다."""
+    day = ev_day(334)
+    iso = day.isoformat()
+    h = put_events(date=iso, time='08시', titlePlace='가짜손동 34-1', place='', contacts=['010-0000-3341'],
+                   staffCar='가짜원래 · 1호차', updatedAt=T0)
+    k = put_events(date=iso, time='09시', titlePlace='가짜연기동 34-2', place='', contacts=['010-0000-3342'],
+                   staffCar='가짜연기 · 2호차', updatedAt=T0)
+    c = put_events(date=iso, time='10시', titlePlace='가짜대조동 34-3', place='', contacts=['010-0000-3343'],
+                   staffCar='가짜대조 · 3호차', updatedAt=T0)
+    staff_new(pc, repo_url, custom_token, made, day)
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="place"]', '가짜손동 34-1')         # 손으로 친 줄 — 이 행사는 '이미 있음'
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '2줄 불러왔습니다')
+    pc.click('tr.item:nth-child(2) .btn-state[data-set="연기"]')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜손담당')
+    edit_cell(pc, 'tr.item:nth-child(2) [data-f="staff"]', '가짜연기담당')
+    set_text(pc, 'tr.item:nth-child(3) [data-f="staff"]', '가짜대조둘')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, c, '가짜대조둘 · 3호차')                                 # 대조 — 같은 일정표의 불러온 줄은 적힌다
+    for ev_id, was in ((h, '가짜원래 · 1호차'), (k, '가짜연기 · 2호차')):
+        got = ev_doc(test_db, ev_id)
+        assert (got.get('staffCar'), got.get('updatedAt')) == (was, T0), (was, got.get('staffCar'), got.get('updatedAt'))
+
+
+def test_daily_staff_other_field_no_write(pc, repo_url, custom_token, test_db, made, put_events):
+    """불러온 줄의 메모 · 시간만 고치면(담당 · 차량 글이 마지막으로 맞춘 값 그대로) 내역서에 안 적는다 — 고칠 때마다 PDF 가
+    다시 그려지지 않게(설계 4절). 대조: 그 아래 불러온 줄의 담당은 적힌다."""
+    day = ev_day(335)
+    iso = day.isoformat()
+    a = put_events(date=iso, time='09시', titlePlace='가짜그대로동 35-1', place='', contacts=['010-0000-3351'],
+                   staffCar='가짜하나 · 1호차', updatedAt=T0)
+    c = put_events(date=iso, time='10시', titlePlace='가짜대조동 35-2', place='', contacts=['010-0000-3352'],
+                   staffCar='가짜대조 · 2호차', updatedAt=T0)
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '2줄 불러왔습니다')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="memo"]', '가짜 메모 고침')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="time"]', '09시 30분')
+    set_text(pc, 'tr.item:nth-child(2) [data-f="staff"]', '가짜대조둘')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, c, '가짜대조둘 · 2호차')                                 # 대조
+    got = ev_doc(test_db, a)
+    assert (got.get('staffCar'), got.get('updatedAt')) == ('가짜하나 · 1호차', T0), (got.get('staffCar'), got.get('updatedAt'))
+
+
+def test_daily_staff_after_reopen(pc, repo_url, custom_token, test_db, made, put_events):
+    """불러온 줄의 이음은 일정표와 같이 저장된다 — 닫았다가 새로 열어 담당을 고쳐도 적힌다."""
+    day = ev_day(336)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜담당동 36-1', place='', contacts=['010-0000-3361'],
+                   staffCar='가짜하나 · 1호차')
+    doc_id = staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    wait_db(test_db.collection('docs').document(doc_id), lambda s: f'data-ev="{a}"' in (s.to_dict() or {}).get('html', ''))
+    pc.click('#btn-edit')                                                           # 편집 완료
+    open_doc(pc, repo_url, DAILY, doc_id, custom_token(ALLOWED, allowed=True))      # 새로 열기
+    fake_recent(pc, [])
+    pc.click('#btn-edit')
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜다시')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, a, '가짜다시 · 1호차')
+
+
+def test_daily_staff_sheet_edit_not_overwritten(pc, repo_url, custom_token, test_db, made, put_events):
+    """불러온 뒤 내역서에서 따로 고친 담당은 일정표가 덮지 않는다 — 일정표의 그 줄 담당 · 차량이 다시 바뀌기 전까지(설계 4절).
+    일정표에서는 다른 칸만 고친다. 대조: 그 아래 불러온 줄의 담당은 적힌다."""
+    day = ev_day(337)
+    iso = day.isoformat()
+    a = put_events(date=iso, time='09시', titlePlace='가짜내역동 37-1', place='', contacts=['010-0000-3371'],
+                   staffCar='가짜하나 · 1호차', updatedAt=T0)
+    c = put_events(date=iso, time='10시', titlePlace='가짜대조동 37-2', place='', contacts=['010-0000-3372'],
+                   staffCar='가짜대조 · 2호차', updatedAt=T0)
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '2줄 불러왔습니다')
+    t1 = T0 + datetime.timedelta(minutes=5)
+    test_db.collection('events').document(a).update({'staffCar': '내역서에서', 'updatedAt': t1})   # 내역서 화면에서 고친 것처럼
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="memo"]', '가짜 메모 고침')
+    set_text(pc, 'tr.item:nth-child(2) [data-f="staff"]', '가짜대조둘')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, c, '가짜대조둘 · 2호차')                                 # 대조
+    got = ev_doc(test_db, a)
+    assert (got.get('staffCar'), got.get('updatedAt')) == ('내역서에서', t1), (got.get('staffCar'), got.get('updatedAt'))
+
+
+def test_daily_staff_clear_both_empties_sheet(pc, repo_url, custom_token, test_db, made, put_events):
+    """불러온 줄(다른 칸은 그대로)의 담당 · 차량을 둘 다 지우면 내역서 칸도 비운다(설계 3절 3번)."""
+    day = ev_day(338)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜담당동 38-1', place='', contacts=['010-0000-3381'],
+                   staffCar='가짜하나 · 1호차')
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="staff"]', '')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="car"]', '')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, a, '')
+
+
+def test_daily_staff_cleared_row_unlinks(pc, repo_url, custom_token, test_db, made, put_events):
+    """불러온 줄을 손으로 다 비웠다가 바로 다른 일을 쳐도 옛 행사 내역서에 안 적힌다 — 다 비운 줄은 이음을 뗀다(Review Focus 1).
+    담당 · 차량은 맨 끝에 비운다 — 비우는 도중에 저장이 돌아도 담당 · 차량이 그대로이거나 차량 칸에 있어(건너뜀) 안 적힌다.
+    대조: 그 아래 불러온 줄의 담당은 적힌다."""
+    day = ev_day(339)
+    iso = day.isoformat()
+    a = put_events(date=iso, time='09시', titlePlace='가짜비움동 39-1', place='', contacts=['010-0000-3391'],
+                   staffCar='가짜하나 · 1호차', updatedAt=T0)
+    c = put_events(date=iso, time='10시', titlePlace='가짜대조동 39-2', place='', contacts=['010-0000-3392'],
+                   staffCar='가짜대조 · 2호차', updatedAt=T0)
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '2줄 불러왔습니다')
+    full = pc.locator('tr.item').first.evaluate(
+        "(tr) => [...tr.querySelectorAll('[data-f]')].filter((e) => e.textContent.trim()).map((e) => e.dataset.f)")
+    assert 'staff' in full and 'car' in full and 'place' in full, full
+    for f in [f for f in full if f not in ('staff', 'car')] + ['staff', 'car']:
+        edit_cell(pc, f'tr.item:nth-child(1) [data-f="{f}"]', '')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="work"]', '가짜 새 일')                # 바로 다른 일
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜새담당')
+    set_text(pc, 'tr.item:nth-child(2) [data-f="staff"]', '가짜대조둘')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, c, '가짜대조둘 · 2호차')                                 # 대조
+    got = ev_doc(test_db, a)
+    assert (got.get('staffCar'), got.get('updatedAt')) == ('가짜하나 · 1호차', T0), (got.get('staffCar'), got.get('updatedAt'))
+
+
+def test_daily_staff_photo_fill_reused_row_unlinks(pc, repo_url, custom_token, test_db, made, put_events):
+    """옛 이음이 남은 빈 줄(칸은 비고 data-ev 는 남은 옛 저장본처럼)을 사진으로 채우면 이음을 뗀다(fillRows, Review Focus 2) —
+    사진으로 읽은 담당이 옛 행사 내역서에 적히면 안 된다. 대조: 그 아래 불러온 줄의 담당은 적힌다."""
+    fake_note_api(pc, answer=answer_rows([note_row(staff='가짜사진담당', work='가짜 사진 일')]))
+    day = ev_day(340)
+    iso = day.isoformat()
+    a = put_events(date=iso, time='09시', titlePlace='가짜사진동 40-1', place='', contacts=['010-0000-3401'],
+                   staffCar='가짜하나 · 1호차', updatedAt=T0)
+    c = put_events(date=iso, time='10시', titlePlace='가짜대조동 40-2', place='', contacts=['010-0000-3402'],
+                   staffCar='가짜대조 · 2호차', updatedAt=T0)
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.locator('.btn-photo').wait_for(timeout=10_000)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '2줄 불러왔습니다')
+    pc.wait_for_timeout(2_500)                     # 불러온 뒤의 저장 차례(2초)가 지나간 뒤에 — 그 차례가 빈 줄 이음을 먼저 떼지 않게
+    pc.locator('tr.item').first.evaluate("""(tr, id) => { tr.querySelectorAll('[data-f]').forEach((e) => { e.textContent = ''; });
+        tr.dataset.ev = id; tr.dataset.evCar = '가짜하나 · 1호차'; }""", a)
+    pick_photo(pc)
+    wait_toast(pc, '1줄을 채웠습니다')
+    assert text_of(pc, 'tr.item:nth-child(1) [data-f="staff"]') == '가짜사진담당'
+    set_text(pc, 'tr.item:nth-child(2) [data-f="staff"]', '가짜대조둘')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, c, '가짜대조둘 · 2호차')                                 # 대조
+    got = ev_doc(test_db, a)
+    assert (got.get('staffCar'), got.get('updatedAt')) == ('가짜하나 · 1호차', T0), (got.get('staffCar'), got.get('updatedAt'))
+    assert pc.locator('tr.item').first.get_attribute('data-ev') is None
+
+
+def test_daily_staff_write_failure_toast_and_retry(pc, repo_url, custom_token, test_db, made, put_events):
+    """못 적으면(끊김 · 저장소 거절) 알림 한 줄 '내역서에 담당을 적지 못했습니다 (오류 이름)' — 일정표 저장은 그대로(Review Focus 3).
+    실패가 이어지는 동안은 다시 안 알린다(다시 해 본 것은 센다). 다음 저장 때 다시 — 진짜로 되돌린 뒤 아무 칸이나 고치면 적힌다.
+    잘 적힌 뒤의 실패는 다시 알린다. 실패는 화면에 넘긴 writeStaffCar 를 거절하는 가짜로 바꿔 일으킨다."""
+    day = ev_day(341)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜실패동 41-1', place='', contacts=['010-0000-3411'],
+                   staffCar='가짜하나 · 1호차')
+    doc_id = staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    pc.evaluate("""() => { const D = window.FoodbellDoc; window.__realWrite = D.writeStaffCar; window.__tries = 0;
+        window.__failWrite = () => { window.__tries++; return Promise.reject(Object.assign(new Error('가짜'), { code: 'unavailable' })); };
+        D.writeStaffCar = window.__failWrite; }""")
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜실패')
+    pc.locator(OUTSIDE).first.click()
+    assert wait_toast(pc, '내역서에') == '내역서에 담당을 적지 못했습니다 (unavailable)'
+    wait_db(test_db.collection('docs').document(doc_id), lambda s: '가짜실패' in (s.to_dict() or {}).get('html', ''))   # 일정표 저장은 그대로
+    pc.evaluate("() => { const t = document.getElementById('toast'); t.textContent = ''; t.hidden = true; }")
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="memo"]', '가짜 메모 고침')          # 다음 저장 — 다시 해 보지만 또 알리지 않는다
+    pc.wait_for_function('window.__tries >= 2', timeout=15_000)
+    pc.wait_for_timeout(500)
+    assert '내역서에' not in (pc.locator('#toast').text_content() or '')
+    assert ev_doc(test_db, a).get('staffCar') == '가짜하나 · 1호차'
+    pc.evaluate('() => { window.FoodbellDoc.writeStaffCar = window.__realWrite; }')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="memo"]', '가짜 메모 다시')          # 아무 칸 — 다음 저장 때 다시 적는다
+    staff_written(test_db, a, '가짜실패 · 1호차')
+    pc.evaluate('() => { window.FoodbellDoc.writeStaffCar = window.__failWrite; }')   # 잘 적힌 뒤의 실패는 다시 알린다
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜실패둘')
+    pc.locator(OUTSIDE).first.click()
+    assert wait_toast(pc, '내역서에') == '내역서에 담당을 적지 못했습니다 (unavailable)'
+
+
+def test_daily_staff_name_button_writes(pc, repo_url, custom_token, test_db, made, put_events):
+    """이름 단추로 담당을 넣어도(손으로 치지 않고 입력 이벤트로 들어감) 칸을 떠나면 적힌다(Review Focus 4)."""
+    day = ev_day(342)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜단추동 42-1', place='', contacts=['010-0000-3421'],
+                   staffCar='가짜하나 · 1호차')
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    fake_recent(pc, ['가짜단추'])
+    pc.click('tr.item:nth-child(1) [data-f="staff"]')
+    pc.locator('.staff-pick button').filter(has_text=re.compile('^가짜단추$')).wait_for(timeout=15_000)
+    pick_name(pc, '가짜단추')
+    assert text_of(pc, 'tr.item:nth-child(1) [data-f="staff"]') == '가짜하나 · 가짜단추'
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, a, '가짜하나 · 가짜단추 · 1호차')
+
+
+def test_daily_staff_link_not_shared(pc, repo_url, custom_token, test_db, made, put_events, tmp_path):
+    """줄에 남긴 행사 id 는 일정표 저장 HTML 에만 — 직원 게시판 한 장(share) · 채운 줄 목록(rowsData) · 목록 요약(summary) ·
+    직원 사진 카드 · 콘솔 · 주소에는 없다(Review Focus 5). 대조: 저장 HTML(serialize)에는 있다."""
+    day = ev_day(343)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜공유동 43-1', place='', contacts=['010-0000-3431'],
+                   staffCar='가짜하나 · 1호차')
+    logs = []
+    pc.on('console', lambda m: logs.append(m.text))
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜둘')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, a, '가짜둘 · 1호차')
+    assert f'data-ev="{a}"' in pc.evaluate('window.FoodbellDoc.serialize()')             # 대조 — id 는 저장 HTML 에 있다
+    shared = pc.evaluate('() => JSON.stringify([window.FoodbellDoc.share(), window.FoodbellDoc.rowsData(), window.FoodbellDoc.summary()])')
+    assert '가짜둘' in shared and a not in shared and 'data-ev' not in shared, shared
+    watch_shots(pc, 'root.outerHTML')
+    save_pages(pc, tmp_path)
+    shots = pc.evaluate('window.__shots')
+    assert shots and all('가짜둘' in s and a not in s and 'data-ev' not in s for s in shots)
+    seen = '\n'.join(logs) + pc.url
+    assert a not in seen, seen
+
+
+# ---------- 빈틈 둘 (2026-12-03, 계획 Task 5) ----------
+# ① 담당을 치고 곧바로 '목록' · 창을 닫음 — 지금 차례(칸을 떠난 뒤 2초)를 기다리기 전에 쪽이 넘어가 안 적혔다.
+#    '목록' 은 기다리던 적기를 바로 하고 일정표 저장과 같은 한도(3초)로 함께 기다린다. 일정표를 열 때도 한 번 적는다.
+# ② 불러온 줄의 장소 칸 글자를 고치면 이음을 뗀다(사장님 12-03 — 장소 오타만 고쳐도 끊기는 것까지 아시고 고르심).
+# 날짜는 ev_day(344 ~ 347).
+
+LIST_LIMIT = 6.0   # '목록' 을 누르고 쪽이 넘어가기까지(초) — 한도 3초(store.js CONFIRM_WAIT) + 여유 3초
+
+
+def test_daily_staff_list_button_right_after_typing(pc, repo_url, custom_token, test_db, made, put_events):
+    """불러온 줄의 담당을 고치고 기다리지 않고 '목록'(편집 중에도 보인다) → 넘어가기 전에 그 행사 내역서에 적는다(빈틈 ①)."""
+    day = ev_day(344)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜목록동 44-1', place='', contacts=['010-0000-3441'],
+                   staffCar='가짜하나 · 1호차')
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    assert pc.evaluate("document.body.classList.contains('editing')") and pc.locator('#btn-list').is_visible()
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜둘')
+    pc.click('#btn-list')                                                           # 편집 완료를 안 눌러도 — 바로 '목록'
+    staff_written(test_db, a, '가짜둘 · 1호차')
+    wait_view(pc, 'list')
+
+
+def test_daily_staff_written_on_reopen(pc, repo_url, custom_token, test_db, made, put_events):
+    """못 적은 채 떠난 일정표(가짜 writeStaffCar 가 거절)를 다시 열면 칸을 안 고쳐도 적는다 — 창을 닫아 못 적은 것을 다음에 열 때(빈틈 ①)."""
+    day = ev_day(345)
+    a = put_events(date=day.isoformat(), time='10시', titlePlace='가짜다시동 45-1', place='', contacts=['010-0000-3451'],
+                   staffCar='가짜하나 · 1호차')
+    doc_id = staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    pc.evaluate("""() => { window.FoodbellDoc.writeStaffCar = () =>
+        Promise.reject(Object.assign(new Error('가짜'), { code: 'unavailable' })); }""")
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜다시')
+    pc.locator(OUTSIDE).first.click()
+    wait_db(test_db.collection('docs').document(doc_id), lambda s: '가짜다시' in (s.to_dict() or {}).get('html', ''))
+    assert ev_doc(test_db, a).get('staffCar') == '가짜하나 · 1호차'                  # 아직 못 적었다
+    open_doc(pc, repo_url, DAILY, doc_id, custom_token(ALLOWED, allowed=True))      # 다시 열기(가짜는 사라진다) — 칸은 안 고친다
+    staff_written(test_db, a, '가짜다시 · 1호차')
+
+
+def test_daily_staff_list_button_not_stuck(pc, repo_url, custom_token, test_db, made, put_events):
+    """writeStaffCar 가 끝나지 않아도(신호가 약해 매달림) '목록' 은 한도 안에 넘어가고 일정표는 저장된다(빈틈 ①).
+    대조: 가짜가 불렸다 — 표시는 쪽이 넘어가도 남는 같은 탭 sessionStorage 에(기능이 없으면 불리기 전에 넘어가 빨갛다, #169)."""
+    day = ev_day(346)
+    put_events(date=day.isoformat(), time='10시', titlePlace='가짜매달림동 46-1', place='', contacts=['010-0000-3461'],
+               staffCar='가짜하나 · 1호차')
+    doc_id = staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '1줄 불러왔습니다')
+    pc.evaluate("""() => { window.FoodbellDoc.writeStaffCar = () => {
+        sessionStorage.setItem('test-staff-hang', '1'); return new Promise(() => {}); }; }""")
+    set_text(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜매달림')
+    t0 = time.monotonic()
+    pc.click('#btn-list')
+    pc.wait_for_url(lambda u: '?id=' not in u, wait_until='commit', timeout=15_000)
+    took = time.monotonic() - t0
+    print(f"'목록' → 넘어감 {took:.2f}초")
+    assert took < LIST_LIMIT, took
+    wait_view(pc, 'list')
+    assert pc.evaluate("sessionStorage.getItem('test-staff-hang')") == '1'          # 대조 — 넘어가기 전에 적기를 시작했다
+    wait_db(test_db.collection('docs').document(doc_id), lambda s: '가짜매달림' in (s.to_dict() or {}).get('html', ''))
+
+
+def test_daily_staff_place_edit_unlinks(pc, repo_url, custom_token, test_db, made, put_events):
+    """불러온 줄의 장소를 고치면 이음을 뗀다 — 그 줄 담당도 고쳐도 원래 행사 내역서에 안 적힌다(빈틈 ②).
+    대조: 그 아래 담당만 고친 불러온 줄은 적힌다 — 그것을 먼저 기다린다(위에서부터 차례로 적는다)."""
+    day = ev_day(347)
+    iso = day.isoformat()
+    a = put_events(date=iso, time='09시', titlePlace='가짜장소동 47-1', place='', contacts=['010-0000-3471'],
+                   staffCar='가짜하나 · 1호차', updatedAt=T0)
+    b = put_events(date=iso, time='10시', titlePlace='가짜대조동 47-2', place='', contacts=['010-0000-3472'],
+                   staffCar='가짜대조 · 2호차', updatedAt=T0)
+    staff_new(pc, repo_url, custom_token, made, day)
+    pc.click(EVENTS_BTN)
+    wait_toast(pc, '2줄 불러왔습니다')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="place"]', '가짜다른곳 47-9')
+    edit_cell(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜다른담당')
+    set_text(pc, 'tr.item:nth-child(2) [data-f="staff"]', '가짜대조둘')
+    pc.locator(OUTSIDE).first.click()
+    staff_written(test_db, b, '가짜대조둘 · 2호차')                                 # 대조
+    got = ev_doc(test_db, a)
+    assert (got.get('staffCar'), got.get('updatedAt')) == ('가짜하나 · 1호차', T0), (got.get('staffCar'), got.get('updatedAt'))

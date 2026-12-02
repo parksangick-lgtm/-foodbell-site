@@ -4,7 +4,7 @@ import { splitRows, matchRow, todayISO, sortTemplates } from './list-model.js?v=
 import { takeBundle, pickTemplate, NOTES_KEY } from '../docs/handoff.js';
 import {
   initStore, onUser, signIn, signInForTest, signOutUser, watchEvents, listTemplates, createFromTemplate,
-} from './store.js?v=7';
+} from './store.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 let filter = '확정';
