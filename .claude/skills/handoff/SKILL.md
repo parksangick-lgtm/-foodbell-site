@@ -15,7 +15,7 @@ Write a handoff document summarising the current conversation so a fresh agent c
 
 Include a "suggested skills" section in the document, naming which skills the next agent should call the Skill tool for.
 
-Name the **work folder** (the repo the next session will edit) near the top of the document, with this line for the next agent: "Before writing anything there, check whether this session was opened in that folder. If not, say so first: that repo's own auto-save and guard hooks run only in sessions opened in it, so edits from here are neither committed nor pushed unless you do it explicitly (or the user reopens the session there)." For example `c:\galleypark` has its own `.claude/hooks/auto-save.sh`, and the user-level hook skips it.
+Name the **work folder** (the repo the next session will edit) near the top of the document, with this line for the next agent: "Before writing anything there, check whether this session was opened in that folder. If not, say so first: that repo's guard hooks (cache-number and index checks) run only in sessions opened in it; its auto-save still runs from here through the user-level hook." For example `c:\galleypark` has its own `.claude/settings.json` checks that a session opened elsewhere does not run.
 
 Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
 

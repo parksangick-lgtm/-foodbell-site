@@ -463,13 +463,12 @@ workspace is a shared hosted document store in which every write is priced
 and invalidates other sessions' context, suppress the empty marker and
 keep only the check — see `references/environments.md`.)
 
-**A denied or failed write is not a read-only log.** Retry once before
-concluding the workspace is unwritable, and try a second tool that reaches
-the same path — a permission classifier can deny one interface while
-allowing another, and consecutive denials from a probabilistic gatekeeper
-are noise, not a wall. Report "failed N times", never "cannot be done",
-unless retries and alternate interfaces are actually exhausted; otherwise
-observations are silently lost for the rest of the session.
+**A denied or failed write is not a read-only log.** A write that failed
+(error, timeout) may be retried once. A write that was denied is the
+user's or their permission settings' answer: do not send the same write
+through another tool. Tell the user which write was denied and what will
+be lost, and ask. Report "denied" or "failed N times", never "cannot be
+done"; otherwise observations are silently lost for the rest of the session.
 
 **Deliverable-event flush.** Whenever you take any action by which a unit
 of work is declared complete to a human — presenting a major deliverable
