@@ -272,9 +272,9 @@ def python_and_keys():
     g = shutil.which('gws')
     if g:
         code, _, err = run([g, 'drive', 'files', 'list', '--params', '{"pageSize": 1}', '--format', 'json'], timeout=60)
-        row('열쇠', 'gws 로그인', '정상' if code == 0 else '문제', '드라이브 읽기 성공' if code == 0 else f'실패 — CLAUDE.md gws 절의 로그인 명령 ({err.strip()[:80]})')
+        row('열쇠', 'gws 로그인', '정상' if code == 0 else '문제', '드라이브 읽기 성공' if code == 0 else f'실패 — docs/클로드-참고.md gws 절의 로그인 명령 ({err.strip()[:80]})')
     else:
-        row('열쇠', 'gws', '확인', '설치 안 됨 — CLAUDE.md gws 절')
+        row('열쇠', 'gws', '확인', '설치 안 됨 — docs/클로드-참고.md gws 절')
     free = shutil.disk_usage('C:\\').free / 2**30
     row('PC', 'C: 남은 공간', '정상' if free > 20 else '확인', f'{free:.0f}GB')
 
