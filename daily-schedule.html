@@ -344,14 +344,23 @@ body:not(.editing) table.stmt.day-table .rites:not(:has([data-edit]:not(:empty))
 table.stmt.day-table td.c .state{display:block; width:max-content; margin:4px auto 0; padding:0 4px; background:var(--seal); color:var(--paper);
   font-size:14px; font-weight:var(--w-bold); line-height:1.6; border-radius:3px; white-space:nowrap}
 body:not(.editing) table.stmt.day-table tr.item[data-state] td:not(.c){opacity:.55}
+/* 보낸 뒤 고친 줄 — 번호 아래 '바뀜' · '새 일'(recalc 가 그림, 직원 화면과 같은 말). 연기 · 취소 표시와 같은 자리 · 크기에 테두리만.
+   화면에서만(보기 · 편집) — 저장 HTML(serialize) · 인쇄 · 직원 사진 · 직원 화면에는 없다 (사장님 2026-12-06 그림 ⑤) */
+table.stmt.day-table td.c .chg{display:block; width:max-content; margin:4px auto 0; padding:0 3px; border:1px solid var(--seal); background:var(--paper); color:var(--seal);
+  font-size:14px; font-weight:var(--w-bold); line-height:1.6; border-radius:3px; white-space:nowrap; word-break:keep-all}
+@media print{ table.stmt.day-table td.c .chg{display:none !important} }
 /* 사진으로 채우기 — 자신 없다고 온 칸은 노란 바탕(ai-unsure). 그 칸을 고치면 사라지고, 저장 HTML(serialize) · 직원 사진(카드) · 인쇄에는 없다 (2026-11-03) */
 table.stmt.day-table .ai-unsure{background:rgba(176,141,87,.35)}
 @media print{ table.stmt.day-table .ai-unsure{background:transparent} }
 .toast{white-space:pre-line}   /* 사진으로 채우기 알림은 줄을 바꿔 (채운 줄 수 · 날짜 다름 · 노트의 남은 글) */
 /* 줄 옮기기 [위로] · [아래로](rowctl 안) · 담당 이름 단추(편집 중 담당 칸을 누르면 그 칸 아래) — 편집 중 화면에서만, 인쇄 · 저장 HTML · 직원 사진에는 없다.
    PC 폭에서도 누르는 자리 44px (2026-11-18 보완 5 · 8번) */
-.rowctl .btn-move, .staff-pick .btn-name{min-height:44px; min-width:44px}
+.rowctl .btn-move, .rowctl .btn-more, .staff-pick .btn-name{min-height:44px; min-width:44px}
 .rowctl .btn-move:disabled{opacity:.55; cursor:default}
+/* 줄 단추는 '더보기' 하나 뒤에 — 닫힌 동안은 더보기만 보이고, 누르면 그 줄의 단추가 다 나온다('단추 닫기').
+   열림 표시(.rowctl 의 open)는 편집 중 화면에만 — 저장 HTML · 인쇄에는 없고 '편집 완료' 하면 닫힌다 (사장님 2026-12-06 그림 1-B) */
+.rowctl:not(.open) > .btn-mini:not(.btn-more){display:none}
+.rowctl .btn-more{word-break:keep-all}
 .staff-pick{display:flex; flex-wrap:wrap; gap:4px; margin:2px 0 6px}
 .staff-pick .btn-name{max-width:100%; white-space:normal}
 body:not(.editing) .staff-pick{display:none !important}
@@ -600,6 +609,9 @@ function recalc() {
   let count = 0, sum = 0, missing = 0;   // 사장님 한 줄: 건수 · 금액 합계(곱셈 + 단가만) · 단위 없는 줄 수
   let active = 0;
   const held = { 연기: 0, 취소: 0 };      // 연기 · 취소한 줄은 건수 · 합계 · 금액 빠진 줄에서 뺀다 (사장님 10-24 저녁)
+  // 보낸 뒤 고친 줄 표시를 그릴지 — 보낸 적이 있고, 보낸 때의 지문(data-sent)이 한 줄에라도 있을 때만.
+  // 이 기능 전에 보낸 옛 일정표(지문 없음)에는 줄마다 '새 일' 이 붙지 않게 (2026-12-06 ⑤)
+  const marking = sentCount() > 0 && !!sheet.querySelector('tr.item[data-sent]');
   each(sheet.querySelectorAll('tr.item'), (tr, i) => {
     const state = tr.dataset.state || '';
     const no = tr.querySelector('[data-k="no"]');
@@ -620,6 +632,13 @@ function recalc() {
     }
     if (!state) { if (bare) missing++; else if (price) sum += people ? people * price : price; }
     if (filled(tr)) { count++; if (state) held[state] = (held[state] || 0) + 1; else active++; }
+    // 번호 아래(연기 · 취소 표시 뒤)에 '새 일'(보낸 뒤 채운 줄) · '바뀜'(보낸 때와 달라진 줄) — 채운 줄에만. 지문에 금액 글자가 들어
+    // 위에서 금액을 쓴 뒤에 견준다. 번호 칸 글자는 줄 처리 첫머리에서 다시 쓰므로 옛 표시는 저절로 지워진다
+    if (marking && no && filled(tr)) {
+      const was = tr.dataset.sent;
+      const text = !was ? '새 일' : was !== sentSig(tr, i) ? '바뀜' : '';
+      if (text) no.append(el('span', 'chg', text));
+    }
   });
   let stats = sheet.querySelector('.day-stats');
   if (!stats) { stats = el('p', 'day-stats'); sheet.querySelector('.day')?.after(stats); }   // 옛 일정표의 저장 HTML 에는 없다
@@ -665,22 +684,45 @@ function drawConfirm() {
 /* 메모 칸의 줄들 — 붙여넣은 주문 글의 줄바꿈은 그대로, 빈 줄은 뺀다 */
 const memoLines = (tr) => (tr.querySelector('[data-f="memo"]')?.textContent || '').split('\n').map(clean).filter(Boolean);
 
+/* 줄 하나의 내용 — 직원에게 가는 그 줄(i 는 0부터, 번호는 i + 1). rowsData 와 보낸 뒤 고친 줄 지문(sentSig)이 같이 쓴다.
+   금액 글자는 recalc 가 써 둔 것을 읽는다 — recalc 를 부르지 않는다(recalc 가 sentSig 로 이것을 부른다).
+   칸 이름 · 순서 · 값을 바꾸면 직원 게시판 한 장이 '달라짐' 으로 읽힌다 */
+function rowOut(tr, i) {
+  return {
+    no: i + 1, staff: field(tr, 'staff'), car: field(tr, 'car'), leave: field(tr, 'leave'), time: field(tr, 'time'),
+    place: field(tr, 'place'), tel: field(tr, 'tel'), work: field(tr, 'work'),
+    amt: clean(tr.querySelector('[data-k="amt"]:not(.warn)')?.textContent),
+    lead: field(tr, 'lead'), leadTel: field(tr, 'lead-tel'), guideTel: field(tr, 'guide-tel'), hall: field(tr, 'hall'),
+    depart: field(tr, 'depart'), cremate: field(tr, 'cremate'), memo: memoLines(tr).join('\n'),
+    state: tr.dataset.state || '',   // 연기 · 취소 — 사진 카드 · 직원 화면이 머리에 표시 (사장님 10-24 저녁)
+  };
+}
 /* 채운 줄만, 번호는 일정표 그대로(빈 줄을 건너도 사진 · 직원 화면과 같은 번호). 금액에 '단위를 적어 주세요' 는 안 넣는다 */
 function rowsData() {
   recalc();
   const rows = [];
   each(sheet.querySelectorAll('tr.item'), (tr, i) => {
     if (!filled(tr)) return;
-    rows.push({
-      no: i + 1, staff: field(tr, 'staff'), car: field(tr, 'car'), leave: field(tr, 'leave'), time: field(tr, 'time'),
-      place: field(tr, 'place'), tel: field(tr, 'tel'), work: field(tr, 'work'),
-      amt: clean(tr.querySelector('[data-k="amt"]:not(.warn)')?.textContent),
-      lead: field(tr, 'lead'), leadTel: field(tr, 'lead-tel'), guideTel: field(tr, 'guide-tel'), hall: field(tr, 'hall'),
-      depart: field(tr, 'depart'), cremate: field(tr, 'cremate'), memo: memoLines(tr).join('\n'),
-      state: tr.dataset.state || '',   // 연기 · 취소 — 사진 카드 · 직원 화면이 머리에 표시 (사장님 10-24 저녁)
-    });
+    rows.push(rowOut(tr, i));
   });
   return rows;
+}
+
+/* ---------- 보낸 뒤 고친 줄 (2026-12-06 ⑤, 설계 docs/superpowers/specs/2026-12-06-daily-five-fixes-design.md 4절) ----------
+   '직원에게 보내기' 가 실제로 나간 뒤(bump) 채운 줄마다 그때 내용의 짧은 지문을 tr 의 data-sent 에 남긴다(저장 HTML 에 같이 — data-state 처럼).
+   recalc 가 지금 내용의 지문과 견줘 번호 아래 '바뀜' · '새 일' 을 그리고, 다시 보내면 지문을 새로 남겨 표시가 없어진다.
+   지문 = 그 줄 내용(rowOut — 번호 · 연기/취소 포함)을 글로 이어 32비트 해시(FNV-1a)를 36진수로. 견주기만 하는 값이다(암호용이 아니다).
+   게시판 한 장 · 사진 · 복사 글은 rowsData · buildText 로 만들어 지문도 표시도 안 들어간다 */
+function sentSig(tr, i) {
+  const s = JSON.stringify(rowOut(tr, i));
+  let h = 0x811c9dc5;
+  for (let k = 0; k < s.length; k++) h = Math.imul(h ^ s.charCodeAt(k), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+function stampSent() {
+  each(sheet.querySelectorAll('tr.item'), (tr, i) => {
+    if (filled(tr)) tr.dataset.sent = sentSig(tr, i); else delete tr.dataset.sent;   // 빈 줄은 직원에게도 안 간다 — 지문을 뗀다
+  });
 }
 
 /* ---------- 문자 · 카톡용 요약 (복사 · 옵시디언 사본) ---------- */
@@ -714,7 +756,7 @@ function buildText() {
 /* ---------- 저장 / 복원 : 문서면 전체 HTML (줄 추가 · 삭제까지) ---------- */
 function serialize() {
   const c = sheet.cloneNode(true);
-  each(c.querySelectorAll('.rowctl, tr.addrow, .btn-open, .staff-pick'), (n) => n.remove());
+  each(c.querySelectorAll('.rowctl, tr.addrow, .btn-open, .staff-pick, .chg'), (n) => n.remove());   // .chg = 보낸 뒤 고친 줄 표시 — 화면에서만 (12-06)
   each(c.querySelectorAll('td.meet.folded'), (n) => n.classList.remove('folded'));
   each(c.querySelectorAll('.day-stats'), (n) => { n.textContent = ''; });   // 사장님 한 줄은 그릴 때마다 계산 — 저장 HTML 에는 없다
   each(c.querySelectorAll('.day-confirm'), (n) => { n.textContent = ''; }); // 직원 확인 줄도 화면에서만
@@ -751,7 +793,9 @@ function addControls() {
     });
     const p = el('button', 'btn-mini btn-paste', '문자 붙여넣기'); p.type = 'button';
     const d = el('button', 'btn-mini btn-del', '줄 삭제'); d.type = 'button';
-    box.append(...moves, ...marks, p);
+    // 더보기 — 닫힌 동안은 이 단추만 보인다. 새 줄 · 다시 편집을 켠 줄은 닫힌 채 (사장님 2026-12-06 그림 1-B)
+    const more = el('button', 'btn-mini btn-more', '더보기'); more.type = 'button'; more.setAttribute('aria-expanded', 'false');
+    box.append(more, ...moves, ...marks, p);
     // 연락처에서 고르기 — 휴대폰 연락처 고르기 창이 있는 브라우저(안드로이드 크롬)에서만 단추가 보인다 (사장님 2026-10-30, 갤럭시)
     if (hasContacts()) { const c = el('button', 'btn-mini btn-contacts', '연락처에서'); c.type = 'button'; box.append(c); }
     box.append(d);
@@ -932,6 +976,13 @@ sheet.addEventListener('click', (e) => {
     const td = b.closest('td.meet');
     unfoldMeet(td);
     td.querySelector('[data-f="lead"]')?.focus();
+    return;
+  }
+  // 줄 단추 펴기 · 닫기 — 줄 내용은 그대로라 아래의 번호 다시 매기기 · 저장에 닿지 않게 여기서 끝낸다 (2026-12-06)
+  if (b.classList.contains('btn-more')) {
+    const open = b.parentNode.classList.toggle('open');
+    b.setAttribute('aria-expanded', String(open));
+    b.textContent = open ? '단추 닫기' : '더보기';
     return;
   }
   if (b.classList.contains('btn-paste')) {
@@ -1459,7 +1510,8 @@ document.getElementById('btn-send').addEventListener('click', function () {
   const done = () => { btn.disabled = false; btn.textContent = old; };
   // 이번 보내기의 차수를 사진에 찍고(N+1), 실제로 나간 뒤에 세어 둔다 — 공유창을 취소하면 안 센다 (2026-10-24 검토 반영)
   const stamp = stampText(sentCount() + 1, new Date());
-  const bump = () => setSent(sentCount() + 1);
+  // 나간 뒤 — 줄마다 그때 내용의 지문을 남기고(stampSent) 차수를 올려 저장 한 번(setSent), 화면의 '바뀜' · '새 일' 은 바로 지운다 (12-06 ⑤)
+  const bump = () => { stampSent(); setSent(sentCount() + 1); recalc(); };
   renderPages(stamp).then((pages) => {
     const files = pages.map((p) => new File([p.blob], p.name, { type: 'image/png' }));
     function fallback() {

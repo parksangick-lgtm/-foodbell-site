@@ -142,6 +142,11 @@ def unfold_if_folded(page, selector):
     page.locator(selector).first.evaluate("""(e) => { const td = e.closest('td.meet.folded'); if (td) td.querySelector('.btn-open').click(); }""")
 
 
+def open_more(page):
+    """일정표 편집 중 줄 단추는 '더보기' 뒤에 있다(2026-12-06). 닫힌 것을 모두 연다 — 다른 서류에는 없어 아무 일도 안 한다."""
+    page.evaluate("() => document.querySelectorAll('.rowctl:not(.open) .btn-more').forEach((b) => b.click())")
+
+
 def set_text(page, selector, text):
     """편집 중인 칸 하나의 글자를 통째로 바꾼다 (사람이 누르고 지우고 치는 것처럼)."""
     unfold_if_folded(page, selector)
@@ -369,6 +374,7 @@ def test_row_delete_asks_first(pc, repo_url, custom_token, made, kind, file, nou
     open_list(pc, repo_url, file, custom_token(ALLOWED, allowed=True))
     new_doc(pc, made)
     pc.click('#btn-edit')
+    open_more(pc)
     tested = []
     for sel, msg in (('tr.item', '이 항목을 삭제할까요?'), ('.jrow', '이 줄을 삭제할까요?')):
         x = pc.locator(f'{sel} .btn-del')
@@ -1003,6 +1009,7 @@ def test_daily_paste_order_fills_empty_cells_only(pc, repo_url, custom_token, ma
     edit_cell(pc, 'tr.item [data-f="tel"]', '010-0000-9999')
     edit_cell(pc, 'tr.item [data-f="memo"]', '먼저 쓴 메모')
     order = '가짜상조\n가짜팔팀장 입니다 제사상 부탁드립니다\n08시20분 화장\n선산 도착시간\n약 11시\n가격은 35만\n상주 010-0000-0005'
+    open_more(pc)
     pc.click('tr.item .btn-paste')
     pc.fill('#paste-text', order)
     pc.click('#paste-ok')
@@ -1223,6 +1230,7 @@ def test_daily_paste_fills_funeral_times(pc, repo_url, custom_token, made):
     pc.click('#btn-edit')
     order = ('■ 장례식장: 가짜병원장례식장\n■고인: 가짜십\n■ 내일발인: 10월 12일 05시30분\n■ 1차장지: 가짜추모공원 07시20분 화장\n'
              '■ 2차장지: 가짜추모의집\n■  식사100인분  평토상 35만원 부탁드립니다 (한분)')
+    open_more(pc)
     pc.click('tr.item .btn-paste')
     pc.fill('#paste-text', order)
     pc.click('#paste-ok')
@@ -2039,6 +2047,7 @@ def test_daily_contacts_button_fills_tel(pc, repo_url, custom_token, made):
     pc.click('#btn-edit')
     edit_cell(pc, 'tr.item [data-f="tel"]', '010-0000-9999')
     assert pc.locator('tr.item .btn-contacts').count() == 1
+    open_more(pc)
     pc.click('tr.item .btn-contacts')
     pc.wait_for_function("document.querySelector('tr.item [data-f=\"tel\"]').textContent.includes('가짜상주')", timeout=5000)
     assert text_of(pc, 'tr.item [data-f="tel"]') == '010-0000-9999 / 가짜상주 010-0000-1234 / 010-0000-5678'   # 번호 없는 사람은 안 들어간다
@@ -2203,6 +2212,7 @@ def test_daily_send_count_and_stamp(phone, repo_url, custom_token, test_db, made
 
 def mark(page, row, state):
     """편집 중 그 줄의 [연기] · [취소] 단추를 누른다."""
+    open_more(page)
     page.click(f'tr.item:nth-child({row}) .btn-state[data-set="{state}"]')
 
 
@@ -2641,6 +2651,7 @@ def test_daily_new_edit_buttons_fit_phone(phone, repo_url, custom_token, made):
     pick_name(phone, '가짜오', tap=True)
     assert text_of(phone, 'tr.item [data-f="staff"]') == '가짜오'
     assert phone.evaluate('document.activeElement?.dataset.f') == 'staff' and phone.locator('.staff-pick').count() == 1
+    open_more(phone)
     assert phone.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
     for sel in ('.staff-pick button', 'tr.item .btn-move'):
         got = sizes_of(phone, sel)
@@ -2755,6 +2766,7 @@ def test_daily_row_memo_enter_makes_new_line(pc, repo_url, custom_token, test_db
 
 def move(page, row, way):
     """편집 중 그 줄의 [위로](up) · [아래로](down) 를 누른다."""
+    open_more(page)
     page.click(f'tr.item:nth-child({row}) .btn-move[data-move="{way}"]')
 
 
@@ -2780,6 +2792,7 @@ def test_daily_row_moves_up_and_down(pc, repo_url, custom_token, test_db, made):
     edit_cell(pc, 'tr.item:nth-child(2) [data-f="hall"]', '가짜장례식장')   # 2번 줄만 장례 칸이 펼쳐짐
     mark(pc, 2, '연기')
     assert move_blocked(pc) == [[True, False], [False, False], [False, True]]
+    open_more(pc)
     for h, px, _, _ in sizes_of(pc, 'tr.item .btn-move'):
         assert h >= 44 and px >= 14, (h, px)
     asked = []
@@ -2839,6 +2852,106 @@ def test_daily_row_move_asks_once_when_already_sent(pc, repo_url, custom_token, 
         assert len(asked) == 2 and works(pc) == ['가짜 하나', '가짜 둘']
     finally:
         pc.remove_listener('dialog', on_dialog)
+
+
+# ---------- 12-06 줄 단추 '더보기' · 보낸 뒤 고친 줄 표시 (설계 docs/superpowers/specs/2026-12-06-daily-five-fixes-design.md ① · ⑤) ----------
+
+def row_buttons(page):
+    """편집 중 줄마다 보이는 줄 단추 글자들 — '더보기' 가 닫혀 있으면 ['더보기'] 하나."""
+    return page.eval_on_selector_all('tr.item', """trs => trs.map((tr) =>
+        [...tr.querySelectorAll('.rowctl button')].filter((b) => b.checkVisibility()).map((b) => b.textContent))""")
+
+
+def rows_open(page):
+    """줄마다 줄 단추가 열려 있는지(.rowctl 의 open)."""
+    return page.eval_on_selector_all('tr.item', "trs => trs.map((tr) => tr.querySelector('.rowctl').classList.contains('open'))")
+
+
+def test_daily_row_buttons_behind_more(pc, repo_url, custom_token, made):
+    """편집 중 줄 단추는 '더보기' 하나 뒤에 — 닫힌 동안은 더보기만 보이고, 누르면 그 줄의 단추가 다 나오며 글자가 '단추 닫기' 로 바뀐다.
+    다른 줄은 닫힌 채. 줄을 옮겨도 그 줄은 열린 채, 새 줄은 닫혀 있고, '편집 완료' 뒤 다시 편집하면 전부 닫힌다. 저장 HTML 에는 없다
+    (사장님 2026-12-06 그림 1-B — 휴대폰에서 일 하나가 한 화면보다 길었다). 줄 단추는 도우미(mark · move)를 쓰지 않고 바로 누른다 — 도우미는 닫힌 줄을 모두 연다."""
+    daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
+    pc.click('#btn-edit')
+    for _ in range(2):
+        pc.click('tr.addrow button')
+    for n, w in enumerate(('가짜 하나', '가짜 둘', '가짜 셋'), 1):
+        edit_cell(pc, f'tr.item:nth-child({n}) [data-f="work"]', w)
+    more = pc.locator('tr.item .btn-more')
+    assert row_buttons(pc) == [['더보기']] * 3                       # 줄마다 더보기 하나만 보인다
+    assert more.evaluate_all('bs => bs.map((b) => b.getAttribute("aria-expanded"))') == ['false'] * 3
+    for h, px, _, _ in sizes_of(pc, 'tr.item .btn-more'):            # PC 폭에서도 누르는 자리 44px
+        assert h >= 44 and px >= 14, (h, px)
+    more.first.click()                                               # 1번 줄만 열린다
+    assert row_buttons(pc) == [['단추 닫기', '위로', '아래로', '연기', '취소', '문자 붙여넣기', '줄 삭제'], ['더보기'], ['더보기']]
+    assert more.first.get_attribute('aria-expanded') == 'true'
+    pc.click('tr.item:nth-child(1) .btn-move[data-move="down"]')     # 줄을 옮겨도 그 줄은 열린 채 (저절로 닫지 않는다)
+    assert works(pc) == ['가짜 둘', '가짜 하나', '가짜 셋'] and rows_open(pc) == [False, True, False]
+    pc.click('tr.addrow button')                                     # 새 줄은 닫힌 채, 열어 둔 줄은 그대로
+    assert rows_open(pc) == [False, True, False, False] and row_buttons(pc)[3] == ['더보기']
+    html = pc.evaluate('window.FoodbellDoc.serialize()')
+    assert 'btn-more' not in html and 'rowctl' not in html           # 단추 · 열림 표시는 저장 HTML 에 없다
+    more.nth(1).click()                                              # 다시 누르면 닫힌다
+    assert rows_open(pc) == [False] * 4 and more.nth(1).inner_text() == '더보기'
+    assert more.nth(1).get_attribute('aria-expanded') == 'false'
+    more.nth(2).click()
+    assert rows_open(pc) == [False, False, True, False]
+    pc.click('#btn-edit')
+    pc.click('#btn-edit')                                            # 편집 완료 뒤 다시 편집 — 전부 닫혀 있다
+    assert row_buttons(pc) == [['더보기']] * 4
+
+
+def changed(page):
+    """줄마다 번호 아래의 '바뀜' · '새 일' 표시 글자 — 표시가 없으면 ''."""
+    return page.eval_on_selector_all('tr.item', "trs => trs.map((tr) => tr.querySelector('td.c .chg')?.textContent || '')")
+
+
+def stamped(page):
+    """줄마다 보낸 때의 지문(data-sent)이 남아 있는지."""
+    return page.eval_on_selector_all('tr.item', "trs => trs.map((tr) => !!tr.dataset.sent)")
+
+
+def send_photo(page, n):
+    """'직원에게 보내기' 를 눌러 n 번째 공유가 끝나고 단추가 돌아올 때까지 기다린다 (stub_share 를 먼저 건다)."""
+    page.click('#btn-send')
+    shared(page, n)
+    page.locator('#btn-send', has_text='직원에게 보내기').wait_for(timeout=10_000)
+
+
+def test_daily_marks_rows_changed_since_send(phone, repo_url, custom_token, made):
+    """직원에게 보낸 뒤 고친 줄은 번호 아래 '바뀜', 새로 넣은 줄은 '새 일' — 다시 보내면 지워진다. 보내기 전에는 표시가 없고,
+    표시 글자는 저장 HTML 에 안 들어가며(줄의 지문 data-sent 만 남는다), 지문이 없는 옛 일정표(차수만 1 이상)에는 표시가 없다
+    (사장님 2026-12-06 그림 ⑤ — 무엇을 고쳤는지 다시 보내기 전에 한눈에). 차수와 지문은 손으로 넣지 않고 실제 보내기(공유창 대역)로 만든다."""
+    daily_new(phone, repo_url, custom_token(ALLOWED, allowed=True), made)
+    stub_share(phone)
+    phone.click('#btn-edit')
+    for _ in range(2):
+        phone.click('tr.addrow button')
+    for n, w in enumerate(('가짜 하나', '가짜 둘', '가짜 셋'), 1):
+        edit_cell(phone, f'tr.item:nth-child({n}) [data-f="work"]', w)
+    assert changed(phone) == [''] * 3 and stamped(phone) == [False] * 3       # 보내기 전 — 표시도 지문도 없다
+    send_photo(phone, 1)
+    assert changed(phone) == [''] * 3 and stamped(phone) == [True] * 3        # 보낸 직후 — 줄마다 지문, 표시는 없다
+    phone.click('#btn-edit')
+    edit_cell(phone, 'tr.item:nth-child(1) [data-f="work"]', '가짜 하나 고침')
+    assert changed(phone) == ['바뀜', '', '']                                  # 고친 줄에만
+    phone.click('tr.addrow button')
+    edit_cell(phone, 'tr.item:nth-child(4) [data-f="work"]', '가짜 넷')
+    mark(phone, 3, '연기')                                                     # 연기 표시도 고친 것 — '연기' 아래에 '바뀜'
+    assert changed(phone) == ['바뀜', '', '바뀜', '새 일'] and badges(phone) == ['', '', '연기', '']
+    html = phone.evaluate('window.FoodbellDoc.serialize()')
+    assert 'class="chg"' not in html and html.count('data-sent="') == 3       # 저장 HTML 에 표시 글자는 없고 지문만 (새 줄은 아직 지문 없음)
+    phone.click('#btn-edit')
+    assert changed(phone) == ['바뀜', '', '바뀜', '새 일']                     # 편집 완료(보기 화면)에서도 보인다
+    send_photo(phone, 2)
+    assert changed(phone) == [''] * 4 and stamped(phone) == [True] * 4        # 다시 보내면 표시가 지워지고 지문을 새로 찍는다
+    phone.click('#btn-edit')
+    edit_cell(phone, 'tr.item:nth-child(2) [data-f="work"]', '가짜 둘 고침')
+    assert changed(phone) == ['', '바뀜', '', '']                              # 대조 — 지문이 있으니 표시가 난다
+    phone.evaluate("() => document.querySelectorAll('tr.item').forEach((tr) => tr.removeAttribute('data-sent'))")   # 지문 없는 옛 일정표처럼
+    edit_cell(phone, 'tr.item:nth-child(2) [data-f="work"]', '가짜 둘 또 고침')
+    assert phone.evaluate("document.querySelector('[data-k=\"sent\"]').textContent") == '2'
+    assert changed(phone) == [''] * 4                                          # 차수는 2 여도 지문이 하나도 없으면 표시하지 않는다
 
 
 # ---------- 10-28 종합 점검 — 10-26 최종 점검에서 찾고 남겨 둔 작은 결함 4개 ----------
@@ -3046,6 +3159,7 @@ def test_daily_photo_fills_empty_rows_then_adds(pc, repo_url, custom_token, made
     edit_cell(pc, 'tr.item [data-f="work"]', '가짜 먼저')
     pc.click('tr.addrow button:not(.btn-photo)')                    # 2번 줄 — 비워 둔다
     pc.click('tr.addrow button:not(.btn-photo)')                    # 3번 줄 — 연기 표시만
+    open_more(pc)
     pc.click('tr.item:nth-child(3) .btn-state[data-set="연기"]')
     pick_photo(pc)
     wait_toast(pc, '3줄을 채웠습니다 — 노란 칸을 확인해 주세요')
@@ -3619,6 +3733,7 @@ def test_daily_staff_hand_and_held_rows_untouched(pc, repo_url, custom_token, te
     edit_cell(pc, 'tr.item:nth-child(1) [data-f="place"]', '가짜손동 34-1')         # 손으로 친 줄 — 이 행사는 '이미 있음'
     pc.click(EVENTS_BTN)
     wait_toast(pc, '2줄 불러왔습니다')
+    open_more(pc)
     pc.click('tr.item:nth-child(2) .btn-state[data-set="연기"]')
     edit_cell(pc, 'tr.item:nth-child(1) [data-f="staff"]', '가짜손담당')
     edit_cell(pc, 'tr.item:nth-child(2) [data-f="staff"]', '가짜연기담당')

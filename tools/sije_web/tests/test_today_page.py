@@ -776,3 +776,100 @@ def test_today_press_names_open_record(phone, repo_url, test_db, key, marks, ope
     name_button(box, '가짜둘').click()
     wait_open(opens, 'docA', dev, name='가짜둘')
     assert open_ids(opens) == [f'docA~{dev}']
+
+
+# ---------- 12-06 아래쪽 확인 칸 · 내 일만 보기 (설계 docs/superpowers/specs/2026-12-06-daily-five-fixes-design.md 4절 ③ · ④) ----------
+# 아래 두 시험은 시험 열쇠가 없는 집 PC 에서 글로만 썼다 — 가짜 게시판을 끼운 돌려 보기로만 확인했고, 사무실 PC 에서 처음 돈다.
+
+MINE_NAMES = ['가짜김', '가짜이', '가짜박', '가짜김수']
+
+
+def below_box(page):
+    box = page.locator('#confirm-below')
+    box.wait_for(state='visible', timeout=20_000)
+    return box
+
+
+def below_buttons(page):
+    return [t.strip() for t in page.locator('#confirm-below button').all_inner_texts()]
+
+
+def mine_rows(place='가짜공원'):
+    """줄 4개 — '가짜김' 의 내 일은 1번 · 3번('가짜김수' 줄은 다른 사람이다)."""
+    return [row(1, staff='가짜김 가짜이', work='가짜 상차림'), row(2, staff='가짜박', place=place, work='가짜 제사상'),
+            row(3, staff='가짜김', work='가짜 평토상'), row(4, staff='가짜김수', work='가짜 시제')]
+
+
+def mine_buttons(page):
+    """[전체 N] · [내 일만 M] 의 글자와 눌림(aria-pressed) — #mine 이 숨어 있으면 빈 목록."""
+    return page.evaluate("""() => { const box = document.getElementById('mine');
+        return box.hidden ? [] : [...box.querySelectorAll('button.mine-btn')].map((b) => [b.textContent.trim(), b.getAttribute('aria-pressed')]); }""")
+
+
+def shown_cards(page):
+    """보이는 카드의 번호 — '내 일만' 이 숨긴 카드는 화면(DOM)에 남아 있다."""
+    return page.eval_on_selector_all('article.card', "cs => cs.filter((c) => !c.hidden).map((c) => c.querySelector('.no').textContent.trim())")
+
+
+def test_today_confirm_below_mirrors_top(phone, repo_url, test_db, key, marks):
+    """③ — 카드 아래(#cards 바로 다음)에도 같은 확인 칸. 이름 단추가 위와 같은 차례로 있고, 아래에서 눌러도 위 · 아래가 같이
+    '확인함 · HH:MM', 아래의 '다른 이름' 을 눌러도 두 칸 모두 이름 단추로 돌아간다."""
+    put(test_db, key, docA=named())
+    open_today(phone, repo_url, f'#{key}')
+    top, below = confirm_box(phone), below_box(phone)
+    name_button(below, '가짜둘').wait_for(timeout=20_000)
+    assert phone.evaluate("document.getElementById('cards').nextElementSibling.id") == 'confirm-below'
+    assert phone.evaluate("""() => document.getElementById('confirm-below').getBoundingClientRect().top
+        >= [...document.querySelectorAll('article.card')].pop().getBoundingClientRect().bottom""")
+    assert ASK in below.inner_text()
+    assert below_buttons(phone) == NAMES == box_buttons(phone)
+    name_button(below, '가짜둘').click()
+    below.locator('.cf-done').wait_for(timeout=20_000)
+    top.locator('.cf-done').wait_for(timeout=20_000)
+    m = wait_mark(marks, 'docA', '가짜둘')
+    hhmm = phone.evaluate('(t) => new Date(t).toTimeString().slice(0, 5)', m['at'].timestamp() * 1000)
+    assert top.locator('.cf-done').inner_text().strip() == below.locator('.cf-done').inner_text().strip() == f'확인함 · {hhmm}'
+    assert below_buttons(phone) == ['다른 이름'] == box_buttons(phone)
+    name_button(below, '다른 이름').click()
+    assert below_buttons(phone) == NAMES == box_buttons(phone)
+    assert ASK in below.inner_text()
+
+
+def test_today_mine_only_filters_and_resets_when_changed(phone, repo_url, test_db, key, marks):
+    """④ — 이름을 누른 직원에게 [전체 N] · [내 일만 M]. 내 일 = 담당 칸을 나눈 이름에 내 이름이 있는 줄(글자 포함이 아니다 — '가짜김' 은
+    '가짜김수' 줄을 안 센다). '내 일만' 이면 그 카드만 보이고 나머지는 숨긴다(지우지 않는다). 그 채로 사장님이 고치면 '전체' 로 돌아가
+    단추가 숨고, '바뀜' 이 숨겨져 있던 그 카드에 붙는다. '다시 확인' 을 누르면 단추가 '전체' 로 돌아온다. 다시 열면 늘 '전체'.
+    대조: 이름을 고르기 전에는 단추가 없다."""
+    full = ['1번', '2번', '3번', '4번']
+    put(test_db, key, docA=entry(day(0), mine_rows(), names=MINE_NAMES, at=PAST))
+    open_today(phone, repo_url, f'#{key}')
+    box = confirm_box(phone)
+    name_button(box, '가짜김').wait_for(timeout=20_000)
+    assert mine_buttons(phone) == [] and shown_cards(phone) == full                      # 이름을 고르기 전
+    name_button(box, '가짜김').click()
+    box.locator('.cf-done').wait_for(timeout=20_000)
+    wait_mark(marks, 'docA', '가짜김')
+    assert mine_buttons(phone) == [['전체 4', 'true'], ['내 일만 2', 'false']]
+    assert phone.locator('button.day-btn').count() == 1                                   # 새 단추는 날짜 단추가 아니다
+    phone.locator('button.mine-btn', has_text='내 일만').click()
+    assert mine_buttons(phone) == [['전체 4', 'false'], ['내 일만 2', 'true']]
+    assert shown_cards(phone) == ['1번', '3번'] and phone.locator('article.card').count() == 4
+    hs = phone.eval_on_selector_all('button.mine-btn', 'bs => bs.map((b) => b.getBoundingClientRect().height)')
+    assert len(hs) == 2 and min(hs) >= 44, hs
+
+    put(test_db, key, docA=entry(day(0), mine_rows('가짜공원 2주차장'), names=MINE_NAMES, at=firestore.SERVER_TIMESTAMP))   # 사장님이 2번 줄만 고쳐 올린 것처럼
+    name_button(box, '다시 확인').wait_for(timeout=20_000)
+    below = phone.locator('#confirm-below')
+    assert '일정이 바뀌었습니다 —' in below.inner_text()
+    assert mine_buttons(phone) == [] and shown_cards(phone) == full                      # '전체' 로 — 남의 카드의 '바뀜' 을 가리지 않는다
+    assert flags(phone) == ['', '바뀜', '', '']
+    name_button(below, '다시 확인').click()
+    box.locator('.cf-done').wait_for(timeout=20_000)
+    assert flags(phone) == ['', '', '', '']
+    assert mine_buttons(phone) == [['전체 4', 'true'], ['내 일만 2', 'false']] and shown_cards(phone) == full
+
+    phone.locator('button.mine-btn', has_text='내 일만').click()
+    assert shown_cards(phone) == ['1번', '3번']
+    open_today(phone, repo_url, f'#{key}')                                               # 고른 것은 기억하지 않는다
+    confirm_box(phone).locator('.cf-done').wait_for(timeout=20_000)
+    assert mine_buttons(phone) == [['전체 4', 'true'], ['내 일만 2', 'false']] and shown_cards(phone) == full

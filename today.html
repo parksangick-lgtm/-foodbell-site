@@ -28,15 +28,15 @@ h1::after{content:''; display:block; width:44px; height:2px; background:var(--go
 #offline{margin:14px 0 0; padding:8px 12px; background:var(--band); border-left:3px solid var(--primary); font-size:15px}
 #status{color:var(--ink-mute); font-size:15px; margin:16px 0}
 #days{display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 4px}
-button.day-btn{min-height:44px; padding:8px 14px; font:inherit; font-size:15px; font-weight:600; color:var(--ink); background:var(--white); border:1px solid var(--border); border-radius:8px; cursor:pointer}
-button.day-btn[aria-pressed="true"]{background:var(--primary); border-color:var(--primary); color:#fff}
+button.day-btn, button.mine-btn{min-height:44px; padding:8px 14px; font:inherit; font-size:15px; font-weight:600; color:var(--ink); background:var(--white); border:1px solid var(--border); border-radius:8px; cursor:pointer}
+button.day-btn[aria-pressed="true"], button.mine-btn[aria-pressed="true"]{background:var(--primary); border-color:var(--primary); color:#fff}
 .dayhead{font-family:'Gowun Batang',serif; font-weight:700; font-size:20px; margin:14px 0 6px}
 .lunar{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif; font-size:14px; font-weight:500; color:var(--ink-mute); margin-left:8px; white-space:nowrap}
 #day-edited{margin:-2px 0 8px; font-size:14px; color:var(--ink-mute)}
 .note{margin:8px 0; padding:8px 12px; background:var(--band); border-left:3px solid var(--gold); font-size:15px; overflow-wrap:anywhere}
 /* 직원 확인 칸 (11-05, 설계 docs/superpowers/specs/2026-11-04-staff-confirm-design.md 3-3) — 이름을 누르면 그 일정표를 봤다고 남긴다 */
-#confirm{margin:12px 0 0; font-size:15px}
-#confirm p{margin:0 0 8px}
+#confirm, #confirm-below{margin:12px 0 0; font-size:15px}
+#confirm p, #confirm-below p{margin:0 0 8px}
 .cf-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px}
 button.cf{min-height:44px; max-width:100%; padding:8px 14px; font:inherit; font-size:15px; font-weight:600; color:var(--primary); background:var(--white); border:1px solid var(--primary); border-radius:8px; overflow-wrap:anywhere; cursor:pointer}
 button.cf.go{background:var(--primary); color:var(--white)}
@@ -44,8 +44,13 @@ button.cf:disabled{opacity:.55; cursor:default}
 button.cf-other{min-height:44px; padding:8px 4px; font:inherit; font-size:14px; color:var(--ink-mute); background:none; border:0; text-decoration:underline; cursor:pointer}
 .cf-done{display:inline-flex; align-items:center; gap:6px; font-weight:600; color:var(--primary)}
 .cf-done svg{flex:none}
-#confirm .cf-err{margin:8px 0 0; color:var(--primary)}
-#confirm .cf-code{font-size:14px; color:var(--ink-mute)}
+#confirm .cf-err, #confirm-below .cf-err{margin:8px 0 0; color:var(--primary)}
+#confirm .cf-code, #confirm-below .cf-code{font-size:14px; color:var(--ink-mute)}
+/* 12-06 (설계 docs/superpowers/specs/2026-12-06-daily-five-fixes-design.md 4절 ③ · ④) — 카드 아래에도 같은 확인 칸, 확인 칸과 카드 사이에 [전체 N] · [내 일만 M] */
+#confirm-below{margin-top:20px; word-break:keep-all}
+#mine{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0}
+#mine[hidden]{display:none}
+button.mine-btn{word-break:keep-all}
 /* 일정과 일정 사이를 확실하게 — 진한 갈색 3px 테두리 · 카드 사이 20px · 번호 줄에 미색 띠 (사장님 2026-11-20 'B', 보내는 사진과 같게) */
 #cards{display:grid; gap:20px; margin-top:12px}
 article.card{background:var(--white); border:3px solid var(--gold-deep); border-radius:10px; padding:12px 14px}
@@ -84,7 +89,9 @@ a.btn-map{background:var(--white); color:var(--primary); border:1px solid var(--
     <p class="note" id="day-order" hidden></p>
     <p class="note" id="day-memo" hidden></p>
     <div id="confirm" hidden></div>
+    <div id="mine" hidden></div>
     <div id="cards"></div>
+    <div id="confirm-below" hidden></div>
   </section>
   <details id="install">
     <summary>홈 화면에 아이콘으로 두기</summary>
@@ -97,7 +104,7 @@ a.btn-map{background:var(--white); color:var(--primary); border:1px solid var(--
 </main>
 <script type="module">
 import { watchShare, watchMarks, confirmMark, markOpen } from './js/sije/share-store.js?v=4';   // sije-view.html 과 같은 주소 — share-store.js 를 고치면 둘 다 올린다
-import { confirmState } from './js/docs/confirm.js?v=2';
+import { confirmState, staffNames } from './js/docs/confirm.js?v=2';
 
 const CHANGED = '링크가 바뀌었습니다. 단톡방 공지의 새 링크를 눌러 주세요.';
 const EMPTY = '올라온 일정이 없습니다. 단톡방의 일정표 사진을 확인해 주세요.';
@@ -211,12 +218,15 @@ function render() {
   status('');
   // 오후 6시부터는 내일 것이 먼저 — 사장님이 저녁에 내일 일정 사진을 보낸다 (사장님 10-23). 내일 것이 없으면 오늘 것
   const evening = new Date().getHours() >= 18 && list.find(([, e]) => e.date === tomorrow);
-  if (!list.some(([id]) => id === picked)) picked = (evening || list.find(([, e]) => e.date === today) || list[0])[0];
+  if (!list.some(([id]) => id === picked)) {
+    picked = (evening || list.find(([, e]) => e.date === today) || list[0])[0];
+    mineOnly = false;   // 보던 일정표가 빠져 다른 장으로 넘어가도 '전체' 부터
+  }
   $('days').replaceChildren(...list.map(([id, e]) => {
     const b = el('button', 'day-btn', dayName(e.date, today, tomorrow));
     b.type = 'button';
     b.setAttribute('aria-pressed', String(id === picked));
-    b.addEventListener('click', () => { picked = id; render(); });
+    b.addEventListener('click', () => { picked = id; mineOnly = false; render(); });
     return b;
   }));
   const e = entries[picked];
@@ -244,6 +254,7 @@ let myName = null;      // 못 읽으면 다시 고르게 — 못 쓰면 이 화
 try { myName = localStorage.getItem(NAME_STORE); } catch {}
 let marks = null;       // 확인 기록 전부 — 처음 받기 전에는 칸을 숨긴다
 let choosing = false;   // '다른 이름' 을 눌러 이름 단추를 보는 중
+let mineOnly = false;   // '내 일만' 을 눌러 내 카드만 보는 중 — 기억하지 않는다(열 때마다 '전체')
 let failed = null;      // { sid, text } — 끊김이 아닌 실패, 다음에 누를 때까지 한 번
 const late = {};        // 기록(일정표id~이름)마다 서버 답 기다림 — 타이머, 2초 넘으면 true
 const ms = (v) => (typeof v?.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : null);
@@ -295,6 +306,7 @@ function showChanges(stale) {
 const REFUSED = '확인을 올리지 못했습니다 — 사장님께 알려 주세요';   // 11-18 보완 4번 — 영어 코드만 나왔다. 원문 코드는 뒤 괄호에 작게
 function press(name) {
   const sid = picked;
+  if (name !== myName) mineOnly = false;   // 이름을 바꾸면 '전체' 부터
   myName = name;
   choosing = false;
   failed = null;
@@ -308,11 +320,32 @@ function press(name) {
   renderConfirm();
 }
 
+/* [전체 N] · [내 일만 M] (12-06, 설계 docs/superpowers/specs/2026-12-06-daily-five-fixes-design.md 4절 ④) — 기억한 이름이 그 일정표 담당이고
+   내 일(담당 칸을 staffNames 로 나눈 이름에 내 이름이 있는 줄)이 일부일 때만 보인다. '내 일만' 이면 나머지 카드를 숨긴다 —
+   지우지 않는다(showChanges 가 카드 순서로 줄을 맞춘다). 이름을 고르는 중 · '일정이 바뀌었습니다' 동안은 '전체' 로 돌리고 단추도 숨긴다
+   (남의 카드에 붙은 '바뀜' 을 가리지 않게). e 가 없으면(확인 칸이 숨는 때) 단추 없이 전부 */
+function drawMine(e, stale) {
+  const rows = e?.rows || [];
+  const mine = rows.map((r) => staffNames(r.staff).includes(myName));
+  const count = mine.filter(Boolean).length;
+  if (choosing || stale) mineOnly = false;
+  const show = !!e && e.names.includes(myName) && !choosing && !stale && count > 0 && count < rows.length;
+  [...$('cards').children].forEach((c, i) => { c.hidden = show && mineOnly && !mine[i]; });
+  const pick = (text, on) => {
+    const b = button('mine-btn', text, () => { mineOnly = on; renderConfirm(); });
+    b.setAttribute('aria-pressed', String(mineOnly === on));
+    return b;
+  };
+  $('mine').replaceChildren(...(show ? [pick(`전체 ${rows.length}`, false), pick(`내 일만 ${count}`, true)] : []));
+  $('mine').hidden = !show;
+}
+
 function renderConfirm() {
-  const box = $('confirm');
+  const boxes = [$('confirm'), $('confirm-below')];   // 카드 위 · 아래 — 늘 같은 내용 (12-06 ③)
   const e = entries[picked];
   if (!e || !Array.isArray(e.names) || !e.names.length || !marks) {
-    box.hidden = true;
+    boxes.forEach((box) => { box.hidden = true; });
+    drawMine(null, false);
     showChanges(false);
     return;
   }
@@ -320,44 +353,52 @@ function renderConfirm() {
   const st = confirmState({ at: ms(e.at), names: e.names }, marks.filter((m) => m.sid === picked));
   const id = `${picked}~${myName}`;
   const other = () => button('cf-other', '다른 이름', () => { choosing = true; renderConfirm(); });
-  const kids = [];
   if (!st.pending.includes(myName) && late[id] !== undefined) {
     clearTimeout(late[id]);
     delete late[id];
   }
-  if (!myName || !e.names.includes(myName) || choosing) {
-    kids.push(el('p', '', '이 일정표를 확인하셨으면 본인 이름을 눌러 주세요'),
-      cfRow(...e.names.map((n) => button('cf', n, () => press(n)))));
-  } else if (st.pending.includes(myName)) {
-    // 눌렀는데 아직 서버에 안 감 — 2초까지는 조용히(단추만 잠금), 그 뒤 '연결되면 올라갑니다'
-    if (late[id] === true) kids.push(el('p', 'cf-wait', '연결되면 올라갑니다'));
-    else {
-      late[id] ??= setTimeout(() => { late[id] = true; renderConfirm(); }, 2000);
-      const b = button('cf go', `${myName} 님 — 확인`, () => {});
-      b.disabled = true;
-      kids.push(cfRow(b));
-    }
-  } else if (st.stale.includes(myName)) {
-    kids.push(cfRow(el('span', '', '일정이 바뀌었습니다 —'), button('cf go', '다시 확인', () => press(myName))));
-  } else {
-    const done = st.done.find((d) => d.name === myName);
-    if (done) {
-      const s = el('span', 'cf-done');
-      s.insertAdjacentHTML('afterbegin', CHECK);
-      s.append(`확인함 · ${hhmm(done.at)}`);
-      kids.push(cfRow(s, other()));
+  // 칸 하나에 넣을 것 — 부를 때마다 새 요소를 낸다(요소 하나를 두 칸에 넣을 수 없다)
+  const fill = () => {
+    const kids = [];
+    if (!myName || !e.names.includes(myName) || choosing) {
+      kids.push(el('p', '', '이 일정표를 확인하셨으면 본인 이름을 눌러 주세요'),
+        cfRow(...e.names.map((n) => button('cf', n, () => press(n)))));
+    } else if (st.pending.includes(myName)) {
+      // 눌렀는데 아직 서버에 안 감 — 2초까지는 조용히(단추만 잠금), 그 뒤 '연결되면 올라갑니다'
+      if (late[id] === true) kids.push(el('p', 'cf-wait', '연결되면 올라갑니다'));
+      else {
+        late[id] ??= setTimeout(() => { late[id] = true; renderConfirm(); }, 2000);
+        const b = button('cf go', `${myName} 님 — 확인`, () => {});
+        b.disabled = true;
+        kids.push(cfRow(b));
+      }
+    } else if (st.stale.includes(myName)) {
+      kids.push(cfRow(el('span', '', '일정이 바뀌었습니다 —'), button('cf go', '다시 확인', () => press(myName))));
     } else {
-      kids.push(cfRow(button('cf go', `${myName} 님 — 확인`, () => press(myName)), other()));
+      const done = st.done.find((d) => d.name === myName);
+      if (done) {
+        const s = el('span', 'cf-done');
+        s.insertAdjacentHTML('afterbegin', CHECK);
+        s.append(`확인함 · ${hhmm(done.at)}`);
+        kids.push(cfRow(s, other()));
+      } else {
+        kids.push(cfRow(button('cf go', `${myName} 님 — 확인`, () => press(myName)), other()));
+      }
     }
-  }
-  if (failed?.sid === picked) {
-    const p = el('p', 'cf-err', REFUSED);
-    if (failed.code) p.append(' ', el('span', 'cf-code', `(${failed.code})`));
-    kids.push(p);
-  }
-  box.replaceChildren(...kids);
-  box.hidden = false;
-  showChanges(!!myName && st.stale.includes(myName));
+    if (failed?.sid === picked) {
+      const p = el('p', 'cf-err', REFUSED);
+      if (failed.code) p.append(' ', el('span', 'cf-code', `(${failed.code})`));
+      kids.push(p);
+    }
+    return kids;
+  };
+  boxes.forEach((box) => {
+    box.replaceChildren(...fill());
+    box.hidden = false;
+  });
+  const stale = !!myName && st.stale.includes(myName);
+  drawMine(e, stale);
+  showChanges(stale);
 }
 
 /* 열어본 기록 (11-30, 설계 docs/superpowers/specs/2026-11-30-staff-open-log-design.md 2 · 3절) — 일정표가 그려지거나(render) 화면이 다시 보이면
