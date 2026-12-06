@@ -35,7 +35,7 @@ button.day-btn[aria-pressed="true"], button.mine-btn[aria-pressed="true"]{backgr
 #day-edited{margin:-2px 0 8px; font-size:14px; color:var(--ink-mute)}
 .note{margin:8px 0; padding:8px 12px; background:var(--band); border-left:3px solid var(--gold); font-size:15px; overflow-wrap:anywhere}
 /* 직원 확인 칸 (11-05, 설계 docs/superpowers/specs/2026-11-04-staff-confirm-design.md 3-3) — 이름을 누르면 그 일정표를 봤다고 남긴다 */
-#confirm, #confirm-below{margin:12px 0 0; font-size:15px}
+#confirm, #confirm-below{margin:12px 0 0; font-size:15px; word-break:keep-all}
 #confirm p, #confirm-below p{margin:0 0 8px}
 .cf-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px}
 button.cf{min-height:44px; max-width:100%; padding:8px 14px; font:inherit; font-size:15px; font-weight:600; color:var(--primary); background:var(--white); border:1px solid var(--primary); border-radius:8px; overflow-wrap:anywhere; cursor:pointer}
@@ -47,7 +47,7 @@ button.cf-other{min-height:44px; padding:8px 4px; font:inherit; font-size:14px; 
 #confirm .cf-err, #confirm-below .cf-err{margin:8px 0 0; color:var(--primary)}
 #confirm .cf-code, #confirm-below .cf-code{font-size:14px; color:var(--ink-mute)}
 /* 12-06 (설계 docs/superpowers/specs/2026-12-06-daily-five-fixes-design.md 4절 ③ · ④) — 카드 아래에도 같은 확인 칸, 확인 칸과 카드 사이에 [전체 N] · [내 일만 M] */
-#confirm-below{margin-top:20px; word-break:keep-all}
+#confirm-below{margin-top:20px}
 #mine{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0}
 #mine[hidden]{display:none}
 button.mine-btn{word-break:keep-all}
