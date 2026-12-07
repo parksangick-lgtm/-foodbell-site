@@ -8,26 +8,26 @@ test('카드 줄 — 머리 · 출발 · 장소 · 연락처 · 행사 · 금액
     tel: '상주 010-0000-0003', work: '평토상', amt: '350,000원', lead: '가짜팀장', leadTel: '010-0000-0005', guideTel: '',
     hall: '가짜장례식장 3호실', depart: '오전 7시', cremate: '9시 30분', memo: '첫 줄\n둘째 줄', map: 'https://naver.me/x' });
   assert.deepEqual(lines, [
-    { lab: '', text: '2번 · 11시20분 · 박○○ · 스타렉스' }, { lab: '출발', text: '06:30 가게' }, { lab: '장소', text: '가짜추모공원' },
+    { lab: '', no: '2번', text: '11시20분 · 박○○ · 스타렉스' }, { lab: '출발', text: '06:30 가게' }, { lab: '장소', text: '가짜추모공원' },
     { lab: '연락처', text: '상주 010-0000-0003' }, { lab: '행사', text: '평토상' }, { lab: '금액', text: '350,000원' },
     { lab: '팀장', text: '가짜팀장 010-0000-0005' }, { lab: '장례', text: '가짜장례식장 3호실 · 발인 오전 7시 · 화장 9시 30분' },
     { lab: '메모', text: '첫 줄\n둘째 줄' }]);
 });
 
 test('안내 전화만 있으면 안내 줄, 팀장 전화만 있으면 팀장 줄', () => {
-  assert.deepEqual(cardLines({ no: 1, guideTel: '010-0000-0002' }), [{ lab: '', text: '1번' }, { lab: '안내', text: '010-0000-0002' }]);
-  assert.deepEqual(cardLines({ no: 1, leadTel: '010-0000-0005' }), [{ lab: '', text: '1번' }, { lab: '팀장', text: '010-0000-0005' }]);
+  assert.deepEqual(cardLines({ no: 1, guideTel: '010-0000-0002' }), [{ lab: '', no: '1번', text: '' }, { lab: '안내', text: '010-0000-0002' }]);
+  assert.deepEqual(cardLines({ no: 1, leadTel: '010-0000-0005' }), [{ lab: '', no: '1번', text: '' }, { lab: '팀장', text: '010-0000-0005' }]);
 });
 
-test('빈 줄은 머리(번호)만', () => {
-  assert.deepEqual(cardLines({ no: 4 }), [{ lab: '', text: '4번' }]);
+test('빈 줄은 머리(번호)만 — 번호는 no 칸(도장), 나머지 글은 비어 있음 (사장님 2026-12-07 그림 A)', () => {
+  assert.deepEqual(cardLines({ no: 4 }), [{ lab: '', no: '4번', text: '' }]);
 });
 
 test('연기 · 취소 표시는 머리 줄에 state 로 — 표시가 없으면 state 칸도 없다 (사장님 10-24 저녁)', () => {
   assert.deepEqual(cardLines({ no: 2, state: '연기', time: '11시', work: '평토상' }),
-    [{ lab: '', text: '2번 · 11시', state: '연기' }, { lab: '행사', text: '평토상' }]);
-  assert.deepEqual(cardLines({ no: 3, state: '취소' }), [{ lab: '', text: '3번', state: '취소' }]);
-  assert.deepEqual(cardLines({ no: 1, state: '', work: '시제' }), [{ lab: '', text: '1번' }, { lab: '행사', text: '시제' }]);
+    [{ lab: '', no: '2번', text: '11시', state: '연기' }, { lab: '행사', text: '평토상' }]);
+  assert.deepEqual(cardLines({ no: 3, state: '취소' }), [{ lab: '', no: '3번', text: '', state: '취소' }]);
+  assert.deepEqual(cardLines({ no: 1, state: '', work: '시제' }), [{ lab: '', no: '1번', text: '' }, { lab: '행사', text: '시제' }]);
 });
 
 test('보냄 표시', () => {

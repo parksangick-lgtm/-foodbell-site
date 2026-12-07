@@ -2166,7 +2166,7 @@ def test_daily_photo_is_phone_cards(pc, repo_url, custom_token, made, tmp_path):
     assert len(names) == 1 and re.fullmatch(r'\d{4}-\d{2}-\d{2}\.png', names[0]), names   # 날짜는 내일 — 이름 형식만 본다
     assert sizes[0][0] == 1080 and sizes[0][1] / sizes[0][0] <= 16 / 9 * 1.03, sizes
     text = pc.evaluate('window.__shots[0]')
-    for s in ('푸드벨 일일 일정표', '순번: 가짜1 · 가짜2', '1번 · 오전 10:30 · 가짜직원', '출발', '06:30 가게', '60명 × 15,000원 = 900,000원',
+    for s in ('푸드벨 일일 일정표', '순번: 가짜1 · 가짜2', '1번\n오전 10:30 · 가짜직원', '출발', '06:30 가게', '60명 × 15,000원 = 900,000원',
               '만듦', STAFF_NOTE, STAFF_LIKE):
         assert s in text, s
     for s in ('foodbell.kr', '전통 제례', '010-5353-3477', '단위를 적어 주세요', '건 · 금액 합계'):

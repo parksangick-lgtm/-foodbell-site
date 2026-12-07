@@ -29,7 +29,7 @@
   --seal:#6E1E2B; --seal-light:#8A2836; --seal-dark:#4E141E;
   --gold:#B08D57; --gold-deep:#5C4519;
   --line:#E2D6BF; --line-strong:#CBBB9C;
-  --line-row:#A8916A;   /* 일(줄 · 카드) 사이 구분선 — 2px 로 (사장님 2026-11-18 오후 'B') */
+  --line-row:#A8916A;   /* 휴대폰 카드 안 칸 사이 선 2px — 일 사이 선은 --gold-deep 4px 로 바뀜 (사장님 2026-12-07 그림 A '번호 도장') */
 
   --serif:'Gowun Batang','Nanum Myeongjo',serif;
   --sans:'Pretendard','Pretendard Variable','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
@@ -314,8 +314,12 @@ body:not(.editing) .memo:has(span:empty){display:none}
 table.stmt.day-table{table-layout:fixed}
 table.stmt.day-table thead th{white-space:normal; word-break:keep-all}   /* 좁은 칸의 머리줄은 낱말 사이에서 두 줄로 — 넘치면 사진에서 잘린다 */
 table.stmt.day-table td{vertical-align:top; overflow-wrap:anywhere}
-/* 줄(일 하나) 사이 선은 진하고 굵게 — PC 화면 · 인쇄 (사장님 2026-11-18, 오후에 '더 진하게' → 진한 베이지 2px). 맨 아래 줄은 바깥 테두리와 겹쳐서 그대로 */
-table.stmt.day-table tr.item:has(+ tr.item) td{border-bottom:2px solid var(--line-row)}
+/* 줄(일 하나) 사이 선은 진하고 굵게 — PC 화면 · 인쇄는 진한 갈색 4px (사장님 2026-12-07 그림 A '번호 도장' — 11-18 의 진한 베이지 2px 에서 바꿈).
+   맨 아래 줄은 바깥 테두리와 겹쳐서 그대로. 휴대폰 카드(620px 까지)는 아래 카드 규칙이 덮는다 */
+table.stmt.day-table tr.item:has(+ tr.item) td{border-bottom:4px solid var(--gold-deep)}
+/* 번호 = 도장 — 자주색 칸에 큰 종이색 번호 (사장님 2026-12-07 그림 A). 인쇄에서도 바탕색이 나오게 */
+table.stmt.day-table td.c{font-size:22px; font-weight:var(--w-bold); color:var(--paper); background:var(--seal); text-align:center; vertical-align:middle;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact}
 table.stmt.day-table .sub{display:block; font-size:.86em; color:var(--ink); font-weight:var(--w-medium)}   /* 장소 · 연락처 · 팀장 전화 — 큰 글씨와 같은 톤 (사장님 2026-10-21) */
 table.stmt.day-table .tel1{white-space:nowrap}   /* 전화번호 하나는 한 줄로 — 번호 둘이면 사이에서 줄바꿈 (telsWrapped) */
 /* 보기에서만 번호 → 전화 · 장소 → 지도 (사장님 2026-10-21 저녁). 화면에서만 옅은 밑줄 — 직원 사진(카드, 글자만) · 인쇄는 전과 같은 글자 */
@@ -341,12 +345,14 @@ table.stmt.day-table .rite{display:inline-block; white-space:nowrap; margin-righ
 body:not(.editing) table.stmt.day-table .rite:has([data-edit]:empty),
 body:not(.editing) table.stmt.day-table .rites:not(:has([data-edit]:not(:empty))){display:none}
 /* 연기 · 취소 — 번호 아래 표시(recalc 가 그림), 보기에서는 그 줄 글자를 흐리게. 메모에 '연기'만 적으면 다른 일과 똑같아 보였다 (사장님 10-24 저녁) */
-table.stmt.day-table td.c .state{display:block; width:max-content; margin:4px auto 0; padding:0 4px; background:var(--seal); color:var(--paper);
+/* 번호 칸이 자주색 도장이 되어(2026-12-07 A) 색을 뒤집음 — 연기 · 취소는 종이색 바탕 + 자주색 글자, 바뀜 · 새 일은 종이색 테두리 + 종이색 글자.
+   아래도 4px 띄워 도장 아래 끝에 붙지 않게 */
+table.stmt.day-table td.c .state{display:block; width:max-content; margin:4px auto; padding:0 4px; background:var(--paper); color:var(--seal);
   font-size:14px; font-weight:var(--w-bold); line-height:1.6; border-radius:3px; white-space:nowrap}
 body:not(.editing) table.stmt.day-table tr.item[data-state] td:not(.c){opacity:.55}
 /* 보낸 뒤 고친 줄 — 번호 아래 '바뀜' · '새 일'(recalc 가 그림, 직원 화면과 같은 말). 연기 · 취소 표시와 같은 자리 · 크기에 테두리만.
    화면에서만(보기 · 편집) — 저장 HTML(serialize) · 인쇄 · 직원 사진 · 직원 화면에는 없다 (사장님 2026-12-06 그림 ⑤) */
-table.stmt.day-table td.c .chg{display:block; width:max-content; margin:4px auto 0; padding:0 3px; border:1px solid var(--seal); background:var(--paper); color:var(--seal);
+table.stmt.day-table td.c .chg{display:block; width:max-content; margin:4px auto; padding:0 3px; border:1px solid var(--paper); background:var(--seal); color:var(--paper);
   font-size:14px; font-weight:var(--w-bold); line-height:1.6; border-radius:3px; white-space:nowrap; word-break:keep-all}
 @media print{ table.stmt.day-table td.c .chg{display:none !important} }
 /* 사진으로 채우기 — 자신 없다고 온 칸은 노란 바탕(ai-unsure). 그 칸을 고치면 사라지고, 저장 HTML(serialize) · 직원 사진(카드) · 인쇄에는 없다 (2026-11-03) */
@@ -393,15 +399,17 @@ body.editing .day [data-ph]:empty::after{content:attr(data-ph)}
 .shot-cards .shot-order, .shot-cards .shot-memo{margin:8px 0 0; padding:8px 12px; background:var(--band); border-left:3px solid var(--gold); font-size:15px; overflow-wrap:anywhere}
 .shot-cards .shot-memo{border-left-color:var(--seal)}
 .shot-cards .shot-stamp{margin:6px 0 0; font-size:13px; color:var(--ink-mute)}
-/* 일정과 일정 사이를 확실하게 — 진한 갈색 3px 테두리 · 카드 사이 20px · 번호 줄에 미색 띠 (사장님 2026-11-20 'B', 직원 화면 today.html 과 같게) */
-.shot-cards article.card{background:#fff; border:3px solid var(--gold-deep); border-radius:10px; padding:12px 14px; margin-top:20px}
-.shot-cards .card .head{margin:-12px -14px 0; padding:10px 14px; background:#EDE4D3; border-bottom:1px solid var(--gold-deep);
+/* 일정과 일정 사이를 확실하게 — 진한 갈색 4px 테두리 · 카드 사이 28px · 번호 줄에 미색 띠 · 번호는 자주색 도장
+   (사장님 2026-11-20 'B' → 2026-12-07 그림 A '번호 도장', 직원 화면 today.html 과 같게) */
+.shot-cards article.card{background:#fff; border:4px solid var(--gold-deep); border-radius:10px; padding:12px 14px; margin-top:28px}
+.shot-cards .card .head{display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; margin:-12px -14px 0; padding:10px 14px; background:#EDE4D3; border-bottom:1px solid var(--gold-deep);
   border-radius:7px 7px 0 0; font-weight:var(--w-bold); overflow-wrap:anywhere}
+.shot-cards .card .head .no{font-size:22px; line-height:1; padding:7px 12px; border-radius:8px; background:var(--seal); color:var(--paper)}
 .shot-cards .card .line{display:flex; gap:10px; margin:8px 0 0; min-width:0}
 .shot-cards .card .lab{flex:none; width:3.2em; font-size:14px; color:var(--ink-mute)}
 .shot-cards .card .txt{flex:1; min-width:0; word-break:keep-all; overflow-wrap:anywhere}
 .shot-cards .card .txt.memo{white-space:pre-line}
-.shot-cards .card .head .state{display:inline-block; margin-right:8px; padding:0 8px; background:var(--seal); color:var(--paper); border-radius:4px; font-size:15px}
+.shot-cards .card .head .state{display:inline-block; padding:0 8px; background:var(--seal); color:var(--paper); border-radius:4px; font-size:15px}
 .shot-cards article.card.off .line{opacity:.55}   /* 연기 · 취소한 일 — 머리의 표시만 진하게 */
 .shot-cards .shot-foot{margin-top:16px; text-align:center; font-size:14px; color:var(--ink-mute)}
 .shot-cards .shot-foot p{margin:4px 0 0}
@@ -413,14 +421,19 @@ body.editing .day [data-ph]:empty::after{content:attr(data-ph)}
 @media (max-width:620px){
   .day{font-size:24px}
   table.stmt.day-table, table.stmt.day-table tbody{display:block}
-  table.stmt.day-table tr.item{display:grid; grid-template-columns:2.2em minmax(0, 1fr); gap:6px 10px; padding:12px; border-bottom:1px solid var(--line)}
-  table.stmt.day-table tr.item:has(+ tr.item){border-bottom:2px solid var(--line-row)}   /* 카드 사이 선 — PC 화면 · 인쇄와 같은 색 · 굵기 (2026-11-18) */
+  /* 일 하나 = 진한 갈색 3px 테두리 카드, 카드 사이 18px · 번호는 왼쪽 40×40 도장 (사장님 2026-12-07 그림 A '번호 도장') */
+  table.stmt.day-table tr.item{display:grid; grid-template-columns:40px minmax(0, 1fr); gap:6px 10px; padding:12px;
+    border:3px solid var(--gold-deep); border-radius:10px; margin-top:18px; background:var(--paper)}
+  table.stmt.day-table tr.item:has(+ tr.item) td{border-bottom:2px solid var(--line-row)}   /* 카드 안 칸 사이는 옅은 2px 그대로 — 일 사이는 카드 테두리 (2026-12-07 A) */
   table.stmt.day-table tr.item td{display:block; border:0; padding:0; min-width:0}
   table.stmt.day-table tr.item td:not(.c){grid-column:1 / -1}
   table.stmt.day-table tr.item td.crew{grid-column:2}
-  /* 담당 이름 단추는 한 줄에 넷 — 번호 칸(2.2em + 사이 10px) 아래까지 넓혀 카드 폭을 다 쓴다. 담당 칸 폭에서는 둘씩 쌓여
+  /* 도장 높이는 '최소' 40px — 연기 · 취소 · 바뀜 · 새 일 표시가 들어가면 아래로 늘어난다. '번호' 이름표는 뺀다 */
+  table.stmt.day-table tr.item td.c{align-self:start; min-height:40px; line-height:40px; border-radius:8px}
+  table.stmt.day-table tr.item td.c::before{display:none}
+  /* 담당 이름 단추는 한 줄에 넷 — 번호 칸(40px + 사이 10px) 아래까지 넓혀 카드 폭을 다 쓴다. 담당 칸 폭에서는 둘씩 쌓여
      아래로 길게 내려갔다(사장님 2026-11-23). 긴 이름은 단추 안에서 줄을 바꾼다 */
-  .staff-pick{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); margin-left:calc(-2.2em - 10px); word-break:normal}
+  .staff-pick{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); margin-left:calc(-40px - 10px); word-break:normal}
   .staff-pick .btn-name{padding-left:2px; padding-right:2px}
   table.stmt.day-table tr.item td:not(.c):not(.crew)::before{content:attr(data-label); display:block; font-size:14px; font-weight:var(--w-medium); color:var(--ink-mute); line-height:1.4}
   body:not(.editing) table.stmt.day-table td.memo-cell:has(span:empty),
@@ -539,7 +552,7 @@ body.editing .day [data-ph]:empty::after{content:attr(data-ph)}
 import { lunarText } from './js/docs/lunar.js?v=1';
 import { readNumber } from './js/docs/amount.js?v=1';
 import { parseOrder } from './js/docs/order-text.js?v=4';
-import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from './js/docs/cards.js?v=5';
+import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from './js/docs/cards.js?v=6';
 import { staffNames, staffView, staffSummary, staffRowText, unknownText } from './js/docs/confirm.js?v=2';
 import { parseAmount } from './js/docs/handoff.js?v=8';   // 확정 행사 불러오기의 금액 — 다른 서류 잇기와 같은 내역서 규칙 (doc-page.js 와 같은 주소)
 import { splitCar, joinCar } from './js/docs/staff-car.js?v=1';
@@ -1453,8 +1466,9 @@ function buildCards(stamp) {
     cardLines(r).forEach((ln, i) => {
       const p = el('p', i ? 'line' : 'head');
       if (ln.state) p.append(el('span', 'state', ln.state));   // 연기 · 취소 — 머리 맨 앞 (사장님 10-24 저녁)
+      if (ln.no) p.append(el('span', 'no', ln.no));             // 번호 도장 — 머리에만 (사장님 2026-12-07 그림 A)
       if (ln.lab) p.append(el('span', 'lab', ln.lab));
-      p.append(el('span', ln.lab === '메모' ? 'txt memo' : 'txt', ln.text));
+      if (ln.text) p.append(el('span', ln.lab === '메모' ? 'txt memo' : 'txt', ln.text));
       card.append(p);
     });
     box.append(card);
