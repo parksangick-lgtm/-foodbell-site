@@ -157,6 +157,7 @@ const DROP = 'foodbell-doc-drop:';     // 창을 닫아 끝나지 못한 지우�
 let untouched = null;                  // 그런 서류면 처음 그린 직후의 serialize() — 이것과 같으면 안 고친 것
 let current = null;     // 마지막으로 받은 서류 (저장 표시용)
 let pending = false;
+let unseen = false;     // 방금 올린 내 저장이 아직 저장소 알림에 안 나타남 — 그 전에 오는 알림은 내 저장보다 옛 내용이라 그리지 않는다 (12-07 일정표 보낸 직후 지문이 사라졌다 돌아옴)
 let failed = false;
 let role = null;        // 'owner' | 'viewer' | 'none' — viewer(직원 보기 명단)는 읽기만: 편집 · 저장 · 새로 만들기 · 지우기 없음
 let who = null;         // 지금 로그인한 메일 — 늦게 온 역할 확인이 다른 사람 것이면 버린다
@@ -232,8 +233,10 @@ function flush() {
   waiting = null;                                // 내 것이 나중 — 들고 있던 다른 기기 것은 버린다
   failed = false;
   pending = true;
+  unseen = true;
   showState();
   const saving = saveDoc(docId, html, D.summary()).catch((e) => {
+    unseen = false;
     failed = true;
     showState();
     toast(`저장하지 못했습니다 (${why(e)})`);
@@ -300,6 +303,7 @@ function onDoc(doc, meta) {
   current = doc;
   pending = meta.pending;
   trackCache(meta.fromCache);
+  if (doc.html === shownFrom) unseen = false;     // 내 저장이 알림에 나타났다 (끊긴 곳에서도 기기 저장소 알림으로 온다)
   if (shownFrom === null) {                       // 처음 (방금 이 기기에서 만들어 아직 안 올라간 것도)
     apply(doc.html);
     try { if (sessionStorage.getItem(FRESH + docId)) untouched = lastHtml; } catch { /* 표시를 못 읽으면 지우지 않는다 */ }
@@ -310,7 +314,7 @@ function onDoc(doc, meta) {
       sessionStorage.removeItem(NOTES);
       toast(JSON.parse(notes).join(' · '));
     }
-  } else if (!meta.pending && doc.html !== shownFrom) {   // 다른 기기에서 고침
+  } else if (!meta.pending && !unseen && doc.html !== shownFrom) {   // 다른 기기에서 고침
     // 이 기기에 아직 안 올린 글자가 없으면 편집 중이어도 바로 보여 준다 (사장님 결정 2026-10-17).
     // 한창 치는 중(모아 올리기 전)이면 치던 글자를 지우지 않게 들고 있다가 — 이 기기 것이 올라가 나중 것으로 남는다
     if (timer === null && D.serialize() === lastHtml) apply(doc.html);

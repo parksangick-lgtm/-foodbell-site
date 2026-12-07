@@ -2613,7 +2613,7 @@ def test_daily_staff_name_buttons_skip_hidden_words(pc, repo_url, custom_token, 
 def test_daily_staff_names_float_wide_on_pc(pc, repo_url, custom_token, made):
     """PC 폭에서는 이름 단추를 담당 칸 아래 넓은 상자로 띄워 가로로 늘어놓는다 — 10명이어도 줄 높이가 안 늘고, 한 줄에 여럿,
     상자는 화면 안, 아래 줄을 덮은 단추도 눌린다. 전에는 좁은 칸에 한 줄에 하나씩 쌓여 줄이 약 480px 늘었다 (사장님 11-18 오후).
-    줄 사이 구분선은 진한 베이지 2px (사장님 11-18 오후 'B')."""
+    줄 사이 구분선은 진한 갈색 4px (사장님 12-07 그림 A '번호 도장' — 11-18 오후 'B' 의 진한 베이지 2px 에서 바꿈)."""
     daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
     fake_recent(pc, ['가짜일 · 가짜이 · 가짜삼', '가짜사 · 가짜오', '가짜육칠팔', '가짜구 · 가짜십 · 가짜십일', '가짜십이번'])
     pc.click('#btn-edit')
@@ -2633,7 +2633,7 @@ def test_daily_staff_names_float_wide_on_pc(pc, repo_url, custom_token, made):
     assert text_of(pc, 'tr.item [data-f="staff"]') == '가짜십이번'
     line = pc.locator('tr.item:nth-child(1) td').first.evaluate(
         '(td) => { const s = getComputedStyle(td); return [s.borderBottomWidth, s.borderBottomColor]; }')
-    assert line == ['2px', 'rgb(168, 145, 106)'], line
+    assert line == ['4px', 'rgb(92, 69, 25)'], line
 
 
 def test_daily_new_edit_buttons_fit_phone(phone, repo_url, custom_token, made):
