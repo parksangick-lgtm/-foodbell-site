@@ -32,7 +32,14 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = '‹ 푸드벨';
-    btn.addEventListener('click', function () { location.href = 'app.html'; });
+    // 앱(app.html)에서 바로 왔으면 '뒤로' — 방문 기록이 앱 → 서류 → 앱 → 서류 로 쌓이지 않게(휴대폰 '뒤로' 가 방금 본 서류로 안 감).
+    // 서류 안에서 옮겨 왔으면(목록 → 서류) 기록을 늘리지 않고 지금 칸을 앱으로 바꿔 넣는다
+    btn.addEventListener('click', function () {
+      var from = null;
+      try { from = new URL(document.referrer); } catch (e) {}
+      if (from && from.origin === location.origin && /\/app\.html$/.test(from.pathname) && history.length > 1) history.back();
+      else location.replace('app.html');
+    });
     bar.appendChild(btn);
     document.body.prepend(bar);
     // doc-page.js 는 store.js 의 맨 위 기다림(await) 때문에 DOMContentLoaded 뒤에 로그인 상자 · 목록을 body 맨 앞에 끼운다 —

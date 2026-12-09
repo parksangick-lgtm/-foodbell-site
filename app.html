@@ -56,7 +56,7 @@ try {
   background: var(--tile-bg); color: var(--tile-fg);
   -webkit-tap-highlight-color: transparent;
 }
-.app-tile:focus-visible, .app-close:focus-visible, .app-doc:focus-visible, .app-signin:focus-visible {
+.app-tile:focus-visible, .app-close:focus-visible, .app-doc:focus-visible, .app-signin:focus-visible, .app-retry:focus-visible {
   outline: 3px solid var(--color-gold); outline-offset: 2px;
 }
 [data-k="daily"] { --tile-bg: var(--color-primary); --tile-fg: var(--color-white); }
@@ -127,6 +127,13 @@ html[data-enter] .app-tile:nth-child(4) { animation-delay: .21s; }
   background: var(--color-primary); color: var(--color-white);
   font-size: var(--text-base); font-weight: var(--weight-medium);
 }
+/* 신호가 약해 판정이 안 날 때만 보인다(아래 8초 타이머) */
+.app-retry {
+  width: 100%; min-height: 52px; margin: var(--space-3) 0 0;
+  border: 1px solid var(--color-primary); border-radius: var(--radius-xs);
+  background: var(--color-white); color: var(--color-primary);
+  font-size: var(--text-base); font-weight: var(--weight-medium); word-break: keep-all;
+}
 .app-note { margin-top: var(--space-4); font-size: var(--text-caption); color: var(--color-ink-muted); line-height: 1.6; }
 .app-net { color: var(--color-primary); font-weight: var(--weight-medium); }
 
@@ -177,6 +184,7 @@ html[data-enter] .app-tile:nth-child(4) { animation-delay: .21s; }
     <h2>푸드벨 업무</h2>
     <button class="app-signin" id="app-signin" type="button">구글로 로그인</button>
     <p class="app-note app-net" id="app-net" hidden>인터넷 연결을 확인해 주세요</p>
+    <button class="app-retry" id="app-retry" type="button" hidden>다시 시도</button>
     <p class="app-note">직원이시면 단톡방 공지의 '푸드벨 일정' 링크를 누르세요</p>
   </section>
 </main>
@@ -193,6 +201,19 @@ html[data-enter] .app-tile:nth-child(4) { animation-delay: .21s; }
   </div>
 </div>
 
+<script>
+/* 신호가 약하면 아래 모듈(파이어베이스)이 못 오거나 판정이 오래 걸려 위 막대만 보인 채 멈출 수 있다 —
+   8초 뒤에도 네모 · 로그인 상자가 둘 다 숨어 있고 다른 화면으로 넘어가는 중(data-leaving)이 아니면 로그인 상자에 연결 안내와 '다시 시도'.
+   모듈이 죽어도 돌게 보통 script 로 둔다. 나중에 판정이 나면 모듈의 show() 가 맞는 화면으로 바꾸고 '다시 시도' 를 숨긴다 */
+document.getElementById('app-retry').addEventListener('click', function () { location.reload(); });
+setTimeout(function () {
+  var login = document.getElementById('app-login');
+  if (!document.getElementById('app-grid').hidden || !login.hidden || document.documentElement.dataset.leaving) return;
+  document.getElementById('app-net').hidden = false;
+  document.getElementById('app-retry').hidden = false;
+  login.hidden = false;
+}, 8000);
+</script>
 <script type="module">
 import { initStore, onUser, signIn, signInForTest, myRole, atMost } from './js/sije/store.js?v=8';   // 부르는 곳 모두 같은 주소 — store.js 를 고치면 같이 올린다
 
@@ -216,6 +237,13 @@ const keepRole = (email, r) => { try { localStorage.setItem(ROLE_KEY + email, r)
 function show(view) {
   $('app-grid').hidden = view !== 'tiles';
   $('app-login').hidden = view !== 'login';
+  $('app-retry').hidden = true;   // 판정이 났다 — 8초 타이머의 '다시 시도' 는 거둔다
+}
+
+// 다른 화면으로 넘어간다 — 새 화면이 늦게 떠도 8초 타이머가 그 사이 로그인 상자를 띄우지 않게 표시
+function leave(url) {
+  document.documentElement.dataset.leaving = '1';
+  location.replace(url);
 }
 
 function showLogin(offline) {
@@ -227,13 +255,18 @@ function showLogin(offline) {
 function staffOrLogin() {
   let key = '';
   try { key = localStorage.getItem(TODAY_KEY) || ''; } catch { key = ''; }
-  if (key && params.get('login') !== '1') return location.replace('today.html');
+  if (key && params.get('login') !== '1') return leave('today.html');
   showLogin(false);
 }
 
 function decide(role) {
   if (role === 'owner') return show('tiles');
-  if (role === 'viewer') return location.replace('daily-schedule.html');   // 일정 하나뿐 — 그 화면이 읽기 전용으로 연다
+  if (role === 'viewer') {   // 일정 하나뿐 — 그 화면이 읽기 전용으로 연다
+    // 앱 표시를 지우고 간다 — 남기면 일정표에 '‹ 푸드벨' 이 떠서 누르면 다시 일정표로 튕긴다.
+    // 직원(today.html)으로 갈 때는 지우지 않는다 — today.html 의 '사무실 로그인' 줄이 이 표시로 뜬다
+    try { sessionStorage.removeItem('foodbell-app'); } catch { /* 못 지워도 일정표는 연다 */ }
+    return leave('daily-schedule.html');
+  }
   staffOrLogin();
 }
 

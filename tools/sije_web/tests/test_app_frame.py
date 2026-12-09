@@ -2,6 +2,7 @@
 시험 프로젝트 + 가짜 계정으로 연다. 서류 화면 · today.html 은 가짜 한 장으로 바꿔 받는다(이동만 본다 — 저장소를 덜 읽게).
 서비스 워커는 막는다(가짜 한 장 바꿔치기가 워커에 가로채이지 않게). 손님 정보는 없다."""
 import re
+from urllib.parse import urlparse
 
 import pytest
 from conftest import ROOT
@@ -22,6 +23,21 @@ STUBBED = re.compile(r'/(daily-schedule|sije-quote|event-quote|statement|sije-wo
 def _stub(route):
     route.fulfill(status=200, content_type='text/html; charset=utf-8',
                   body='<!doctype html><meta charset="utf-8"><title>가짜</title><p id="stub">가짜 화면</p>')
+
+
+def _stub_back(route):
+    """가짜 한 장 + 진짜 '‹ 푸드벨' 단추(js/app-back.js) — 단추가 방문 기록을 어떻게 남기는지 본다. 페이지에 걸면 _stub 보다 먼저 받는다."""
+    route.fulfill(status=200, content_type='text/html; charset=utf-8',
+                  body='<!doctype html><meta charset="utf-8"><title>가짜</title><p id="stub">가짜 화면</p>'
+                       '<script src="js/app-back.js"></script>')
+
+
+def is_app(url):
+    return urlparse(url).path.endswith('/app.html')   # 물음표 뒤(testToken 등)는 보지 않는다
+
+
+RETRY = '다시 시도'
+STORE_JS = re.compile(r'/js/sije/store\.js')   # app.html 이 파이어베이스로 가는 길 — 막으면 신호가 약한 것과 같다
 
 
 def new_page(browser, *, reduced=False, today_key=None):
@@ -76,6 +92,11 @@ def test_owner_sees_four_tiles(opened, repo_url, custom_token):
     open_owner(pg, repo_url, custom_token)
     assert pg.locator('.app-tile').count() == 4
     assert pg.locator('.app-tile-name').all_inner_texts() == NAMES
+    assert pg.locator('#app-login').is_hidden()
+    # 대조(아래 test_weak_signal_*) — 판정이 제때 나면 8초가 지나도 '다시 시도' 가 안 뜨고 네모 그대로
+    pg.wait_for_timeout(8_500)
+    assert pg.get_by_role('button', name=RETRY).is_hidden()
+    assert pg.locator('.app-tile:visible').count() == 4
     assert pg.locator('#app-login').is_hidden()
 
 
@@ -155,14 +176,21 @@ def test_app_mark_in_session(opened, repo_url):
 
 def test_viewer_goes_to_daily_schedule(opened, repo_url, custom_token):
     pg = opened()
+    pg.route(STUBBED, _stub_back)   # 일정표 가짜에 진짜 '‹ 푸드벨' 단추 스크립트를 싣는다
     open_app(pg, repo_url, f'?testToken={custom_token(VIEWER, False, viewer=True)}')
     pg.wait_for_url('**/daily-schedule.html', timeout=20_000)
+    pg.wait_for_load_state('load')
+    # 보기 전용은 일정 하나뿐 — 앱 표시를 지우고 넘어가서, 누르면 다시 일정표로 튕기는 '‹ 푸드벨' 이 안 뜬다
+    assert pg.evaluate("sessionStorage.getItem('foodbell-app')") is None
+    assert pg.locator('#app-back').count() == 0
 
 
 def test_no_login_with_staff_key_goes_to_today(opened, repo_url):
     pg = opened(today_key='app-test-key-1234')
     open_app(pg, repo_url)
     pg.wait_for_url('**/today.html', timeout=20_000)
+    # 직원 쪽은 표시를 그대로 둔다 — today.html 의 '사무실 로그인' 줄이 이 표시로 뜬다(test_today_office_login_only_with_app_mark)
+    assert pg.evaluate("sessionStorage.getItem('foodbell-app')") == '1'
 
 
 def test_no_login_no_key_shows_login_box(opened, repo_url):
@@ -180,6 +208,86 @@ def test_login_param_keeps_login_box_even_with_key(opened, repo_url):
     pg.wait_for_selector('#app-login', state='visible', timeout=20_000)
     pg.wait_for_timeout(500)
     assert pg.url.endswith('app.html?login=1')
+
+
+# ---------- 신호가 약할 때 — 위 막대만 보인 채 멈추지 않는다 ----------
+
+def test_weak_signal_shows_retry(opened, repo_url):
+    """store.js(파이어베이스로 가는 길)를 못 받으면 8초쯤 뒤 로그인 상자에 연결 안내와 '다시 시도'. 누르면 다시 연다."""
+    pg = opened()
+    pg.route(STORE_JS, lambda r: r.abort())
+    open_app(pg, repo_url)
+    retry = pg.get_by_role('button', name=RETRY)
+    retry.wait_for(state='visible', timeout=12_000)
+    assert pg.locator('#app-net').is_visible()
+    assert pg.locator('#app-net').inner_text() == '인터넷 연결을 확인해 주세요'
+    assert pg.locator('.app-tile:visible').count() == 0
+    # 휴대폰 폭 — 넘침 0 · 누르는 자리 44px 이상 · '다시 시도' 가 한 줄(낱말 중간에서 안 끊김).
+    # html · body 가 overflow-x:hidden 이라 문서 scrollWidth 는 넘침을 못 본다 — 요소마다 오른쪽 끝을 잰다.
+    # 그 재기가 넘침을 볼 수 있는지 같은 실행에서 대조(600px 상자를 잠깐 넣었다 뺀다)
+    measure = """() => { const de = document.documentElement, b = document.getElementById('app-retry');
+        const right = () => Math.max(...[...document.body.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right));
+        const r = document.createRange(); r.selectNodeContents(b);
+        const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
+        const probe = document.createElement('div'); probe.style.width = '600px'; probe.style.height = '1px';
+        document.body.append(probe); const ctl = right() > de.clientWidth; probe.remove();
+        return { cw: de.clientWidth, over: Math.ceil(right() - de.clientWidth), h: b.getBoundingClientRect().height,
+                 lines: tops.size, ctl }; }"""
+    for w in (320, 360, 390):
+        pg.set_viewport_size({'width': w, 'height': 844})
+        got = pg.evaluate(measure)
+        assert got['cw'] == w and got['ctl'] is True, got
+        assert got['over'] <= 0 and got['h'] >= 44 and got['lines'] == 1, (w, got)
+    with pg.expect_navigation(timeout=10_000):
+        retry.click()
+
+
+def test_weak_signal_late_decision_hides_retry(opened, repo_url):
+    """판정이 8초 넘어 늦게 나도 — 그때 맞는 화면(로그인 안 함 → 로그인 상자)으로 바뀌고 '다시 시도' · 연결 안내는 숨는다."""
+    held = []
+    pg = opened()
+    pg.route(STORE_JS, lambda r: held.append(r))
+    pg.goto(f'{repo_url}app.html', wait_until='commit')   # 모듈이 안 오면 DOMContentLoaded 도 안 온다(모듈은 그 전에 돈다)
+    retry = pg.get_by_role('button', name=RETRY)
+    retry.wait_for(state='visible', timeout=12_000)
+    held[0].continue_()
+    retry.wait_for(state='hidden', timeout=20_000)
+    assert pg.locator('#app-login').is_visible()
+    assert pg.locator('#app-net').is_hidden()
+
+
+# ---------- '‹ 푸드벨' 단추가 방문 기록을 쌓지 않는다 ----------
+
+def test_back_button_goes_back_to_app(opened, repo_url, custom_token):
+    """앱 → 서류 → '‹ 푸드벨': 기록이 늘지 않고(뒤로) 앱 첫 화면으로. 늘면 휴대폰 '뒤로' 가 방금 본 서류로 돌아간다."""
+    pg = opened()
+    pg.route(STUBBED, _stub_back)
+    open_owner(pg, repo_url, custom_token)
+    tile(pg, '손님께 보낼 서류').click()
+    big_docs(pg).filter(has_text='거래명세서').click()
+    pg.wait_for_url('**/statement.html', timeout=10_000)
+    n = pg.evaluate('history.length')
+    pg.locator('#app-back button').click()
+    pg.wait_for_url(is_app, timeout=10_000)
+    pg.wait_for_selector('.app-tile', state='visible', timeout=20_000)
+    assert pg.evaluate('history.length') == n
+
+
+def test_back_button_after_moving_inside_docs_replaces(opened, repo_url):
+    """서류 안에서 한 번 옮긴 뒤(목록 → 서류, location.href) '‹ 푸드벨': 뒤로가 아니라 앱으로 바꿔 넣기 — 기록 수 그대로."""
+    pg = opened()
+    pg.route(STUBBED, _stub_back)
+    open_app(pg, repo_url)
+    pg.wait_for_selector('#app-login', state='visible', timeout=20_000)
+    pg.evaluate("() => { location.href = 'statement.html'; }")
+    pg.wait_for_url('**/statement.html', timeout=10_000)
+    pg.evaluate("() => { location.href = 'sije-quote.html'; }")
+    pg.wait_for_url('**/sije-quote.html', timeout=10_000)
+    n = pg.evaluate('history.length')
+    pg.locator('#app-back button').click()
+    pg.wait_for_url(is_app, timeout=10_000)
+    pg.wait_for_selector('#app-login', state='visible', timeout=20_000)
+    assert pg.evaluate('history.length') == n
 
 
 # ---------- 서류 화면의 '‹ 푸드벨' 단추(js/app-back.js) · today.html 의 '사무실 로그인' 줄 — 설계 3-5 · 3-6 ----------
