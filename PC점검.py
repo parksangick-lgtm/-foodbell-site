@@ -117,7 +117,7 @@ def pc_and_repos():
         state = '문제' if blocked else '정상' if not lag and (dirty == 0 or own) else '확인'
         note = (f' · 이 대화가 쓴 기록 {dirty}개(답이 끝나면 자동 저장)' if own else f' · 안 올린 변경 {dirty}개') if dirty else ''
         if blocked:
-            note += f' · 받기가 막힘 — {", ".join(blocked[:5])} (안 올린 이 파일을 받을 쪽도 고침 — 이 저장소와 비교한 줄은 옛 사본 기준)'
+            note += f' · 받기가 막힘 — {", ".join(blocked[:5])} (안 올린 고침이 받을 파일과 겹쳐 그냥 git pull 은 멈춘다 — 이 저장소와 비교한 줄은 옛 사본 기준)'
         row('저장소', d.name, state, head.replace('## ', '') + note)
 
 
