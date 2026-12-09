@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>푸드벨 업무</title>
+<!-- 직원용 큰 틀 — 네모 4개에서 서류 7개로 들어간다. 설계서 docs/superpowers/specs/2026-12-10-foodbell-app-frame-design.md
+     손님 화면에서 링크하지 않고 sitemap.xml 에도 넣지 않는다 -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#6E1E2B">
+<!-- 휴대폰이 다크모드여도 브라우저가 색을 반전하지 않도록 ("light" 만으로는 안 막힌다) -->
+<meta name="color-scheme" content="only light">
+<link rel="manifest" href="manifest-app.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="푸드벨 업무">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 글꼴은 화면을 막지 않게 받는다 — 신호가 약해 안 와도 화면 · 스크립트는 돈다 (서류 화면과 같음) -->
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.css" media="print" onload="this.media='all'">
+<!-- 색 · 글자 크기 · 간격은 사이트 것(:root)을 그대로 쓴다 — index.html 과 같은 번호 -->
+<link rel="stylesheet" href="css/style.css?v=45">
+<script>
+/* 앱에서 왔다는 표시(설계서 3-4) — 이 창(앱 창 · 탭) 안에서 넘어간 서류 화면만 본다.
+   처음 열 때만 네모가 차례로 나타난다(서류에서 돌아와 다시 열릴 때는 안 움직임) */
+try {
+  if (sessionStorage.getItem('foodbell-app') !== '1') document.documentElement.dataset.enter = '1';
+  sessionStorage.setItem('foodbell-app', '1');
+} catch (e) { /* 저장 못 해도 화면은 된다 */ }
+</script>
+<style>
+.app-bar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center;
+  min-height: 56px; padding: 0 var(--space-4);
+  background: var(--color-primary); color: var(--color-white);
+}
+.app-bar h1 { font-size: var(--text-xl); line-height: 1.3; }
+
+.app-main { padding: var(--space-3); }
+.app-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);
+  max-width: 560px; margin: 0 auto;
+}
+.app-grid[hidden] { display: none; }
+
+/* 네모 — 자주 · 옅은 자주 · 금색 · 갈색 (사장님이 고른 그림) */
+.app-tile {
+  min-height: 156px; min-width: 0; margin: 0; border: 0; border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: var(--space-1);
+  text-align: left; font: inherit; line-height: 1.35;
+  background: var(--tile-bg); color: var(--tile-fg);
+  -webkit-tap-highlight-color: transparent;
+}
+.app-tile:focus-visible, .app-close:focus-visible, .app-doc:focus-visible, .app-signin:focus-visible {
+  outline: 3px solid var(--color-gold); outline-offset: 2px;
+}
+[data-k="daily"] { --tile-bg: var(--color-primary); --tile-fg: var(--color-white); }
+[data-k="send"] {
+  --tile-bg: var(--color-primary);   /* color-mix 를 모르는 옛 브라우저 */
+  --tile-bg: color-mix(in srgb, var(--color-primary) 80%, var(--color-white));
+  --tile-fg: var(--color-white);
+}
+[data-k="ours"] { --tile-bg: var(--color-gold); --tile-fg: var(--color-ink); }   /* 금색 위 흰 글자는 흐려서 먹색 */
+[data-k="pay"] { --tile-bg: var(--color-ink-muted); --tile-fg: var(--color-white); }
+
+.app-icon { width: 32px; height: 32px; flex: none; }
+.app-tile .app-icon { margin-bottom: auto; }
+.app-tile-name { font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.app-tile-sub { font-size: var(--text-caption); font-weight: var(--weight-normal); }
+
+/* 처음 열 때 한 번 — 조금 작고 흐린 데서 0.07초 간격으로 */
+html[data-enter] .app-tile { animation: app-pop .35s ease both; }
+html[data-enter] .app-tile:nth-child(2) { animation-delay: .07s; }
+html[data-enter] .app-tile:nth-child(3) { animation-delay: .14s; }
+html[data-enter] .app-tile:nth-child(4) { animation-delay: .21s; }
+@keyframes app-pop { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+
+/* 누른 네모가 제자리에서 화면 가득 커진다 — 자리 · 크기는 스크립트가 px 로 준다 */
+.app-big {
+  position: fixed; z-index: 10; overflow: hidden auto;
+  border-radius: var(--radius-sm);
+  background: var(--tile-bg); color: var(--tile-fg);
+  transition: left .38s cubic-bezier(.3, .7, .2, 1), top .38s cubic-bezier(.3, .7, .2, 1),
+              width .38s cubic-bezier(.3, .7, .2, 1), height .38s cubic-bezier(.3, .7, .2, 1), border-radius .38s;
+}
+.app-big.full { border-radius: 0; }
+.app-big-in {
+  max-width: 560px; margin: 0 auto; padding: var(--space-4);
+  opacity: 0; transition: opacity .2s .2s;
+}
+.app-big.full .app-big-in { opacity: 1; }
+.app-close {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  min-height: 44px; padding: 0 var(--space-3) 0 var(--space-2); margin: 0;
+  border: 1px solid currentColor; border-radius: var(--radius-xs); background: transparent; color: inherit;
+  font-size: var(--text-caption); font-weight: var(--weight-medium);
+}
+.app-close svg { width: 20px; height: 20px; }
+.app-big-head { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
+.app-big-head .app-icon { margin: 0; }
+.app-big h2 { font-size: var(--text-2xl); line-height: 1.3; }
+.app-big-sub { margin-top: var(--space-1); font-size: var(--text-caption); }
+.app-docs { display: grid; gap: var(--space-2); margin-top: var(--space-6); }
+.app-doc {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  min-height: 56px; padding: 0 var(--space-3) 0 var(--space-4);
+  border: 1px solid var(--color-border); border-radius: var(--radius-xs);
+  background: var(--color-white); color: var(--color-ink);
+  font-size: var(--text-base); font-weight: var(--weight-medium);
+}
+.app-doc svg { width: 20px; height: 20px; flex: none; color: var(--color-ink-muted); }
+
+/* 로그인 상자 */
+.app-login {
+  max-width: 420px; margin: var(--space-8) auto 0; padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-white);
+  text-align: center;
+}
+.app-login h2 { font-size: var(--text-2xl); }
+.app-signin {
+  width: 100%; min-height: 52px; margin: var(--space-6) 0 0; border: 0; border-radius: var(--radius-xs);
+  background: var(--color-primary); color: var(--color-white);
+  font-size: var(--text-base); font-weight: var(--weight-medium);
+}
+.app-note { margin-top: var(--space-4); font-size: var(--text-caption); color: var(--color-ink-muted); line-height: 1.6; }
+.app-net { color: var(--color-primary); font-weight: var(--weight-medium); }
+
+/* '애니메이션 줄이기'를 켠 사람 — 움직임 없이 바로 */
+@media (prefers-reduced-motion: reduce) {
+  html[data-enter] .app-tile { animation: none; }
+  .app-big, .app-big-in { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="app-bar" id="app-bar"><h1>푸드벨</h1></header>
+
+<main class="app-main">
+  <!-- 판정(누구인지)이 나기 전에는 막대만 — 네모를 먼저 보였다가 숨기지 않는다 -->
+  <div class="app-grid" id="app-grid" hidden>
+    <button class="app-tile" type="button" data-k="daily">
+      <svg class="app-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>
+      </svg>
+      <span class="app-tile-name">일정</span>
+      <span class="app-tile-sub">일일 일정표</span>
+    </button>
+    <button class="app-tile" type="button" data-k="send">
+      <svg class="app-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 21H6.5A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3H13l5 5v5"/><path d="M13 3v5h5M8.5 12h6M8.5 15.5h3"/><path d="M15 18.5h6M18.5 16l2.5 2.5-2.5 2.5"/>
+      </svg>
+      <span class="app-tile-name">손님께 보낼 서류</span>
+      <span class="app-tile-sub">견적서 · 거래명세서</span>
+    </button>
+    <button class="app-tile" type="button" data-k="ours">
+      <svg class="app-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="5" y="4.5" width="14" height="16.5" rx="1.5"/><path d="M9 3h6v3H9zM8.5 11h7M8.5 14.5h7M8.5 18h4"/>
+      </svg>
+      <span class="app-tile-name">우리 서류</span>
+      <span class="app-tile-sub">작업지시서 · 시제행사 목록</span>
+    </button>
+    <button class="app-tile" type="button" data-k="pay">
+      <svg class="app-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M16 4.5H5.5A1.5 1.5 0 0 0 4 6v12.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V9a1.5 1.5 0 0 0-1.5-1.5H4"/><path d="M20 11.5h-3.5a1.75 1.75 0 0 0 0 3.5H20"/>
+      </svg>
+      <span class="app-tile-name">알바비</span>
+      <span class="app-tile-sub">알바비 지급내역서</span>
+    </button>
+  </div>
+
+  <section class="app-login" id="app-login" hidden>
+    <h2>푸드벨 업무</h2>
+    <button class="app-signin" id="app-signin" type="button">구글로 로그인</button>
+    <p class="app-note app-net" id="app-net" hidden>인터넷 연결을 확인해 주세요</p>
+    <p class="app-note">직원이시면 단톡방 공지의 '푸드벨 일정' 링크를 누르세요</p>
+  </section>
+</main>
+
+<div class="app-big" id="app-big" hidden>
+  <div class="app-big-in">
+    <button class="app-close" id="app-close" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      칸 고르기
+    </button>
+    <div class="app-big-head"><span id="app-big-icon"></span><h2 id="app-big-name"></h2></div>
+    <p class="app-big-sub" id="app-big-sub"></p>
+    <nav class="app-docs" id="app-docs" aria-label="서류"></nav>
+  </div>
+</div>
+
+<script type="module">
+import { initStore, onUser, signIn, signInForTest, myRole, atMost } from './js/sije/store.js?v=8';   // 부르는 곳 모두 같은 주소 — store.js 를 고치면 같이 올린다
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const TODAY_KEY = 'foodbell-today-key';    // today.html 의 KEY_STORE 와 같은 이름 — 직원 암호를 기억한 휴대폰
+const ROLE_KEY = 'foodbell-doc-role:';     // 서류 화면(js/docs/doc-page.js)과 같은 칸 — 지난번 판정을 그 메일과 함께 둔다
+const MOVE_MS = 380;
+const DOCS = {
+  daily: [['일일 일정표', 'daily-schedule.html']],
+  send: [['시제견적서', 'sije-quote.html'], ['행사견적서', 'event-quote.html'], ['거래명세서', 'statement.html']],
+  ours: [['시제 작업지시서', 'sije-worksheet.html'], ['시제행사 목록', 'sije-list.html']],
+  pay: [['알바비 지급내역서', 'staff-pay.html']],
+};
+const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lastRole = (email) => { try { return localStorage.getItem(ROLE_KEY + email); } catch { return null; } };
+const keepRole = (email, r) => { try { localStorage.setItem(ROLE_KEY + email, r); } catch { /* 저장 못 해도 이번 화면은 된다 */ } };
+
+// ---------- 누가 무엇을 보나 (설계서 3-3) ----------
+function show(view) {
+  $('app-grid').hidden = view !== 'tiles';
+  $('app-login').hidden = view !== 'login';
+}
+
+function showLogin(offline) {
+  $('app-net').hidden = !offline;
+  show('login');
+}
+
+// 로그인 안 함 · 허락 안 된 계정 — 직원 암호를 기억한 휴대폰이면 바로 '푸드벨 일정'('뒤로' 로 빈 틀에 안 돌아오게 replace)
+function staffOrLogin() {
+  let key = '';
+  try { key = localStorage.getItem(TODAY_KEY) || ''; } catch { key = ''; }
+  if (key && params.get('login') !== '1') return location.replace('today.html');
+  showLogin(false);
+}
+
+function decide(role) {
+  if (role === 'owner') return show('tiles');
+  if (role === 'viewer') return location.replace('daily-schedule.html');   // 일정 하나뿐 — 그 화면이 읽기 전용으로 연다
+  staffOrLogin();
+}
+
+// ---------- 네모가 화면 가득 커짐 (설계서 3-2) ----------
+const big = $('app-big');
+let from = null;   // 커진 네모
+
+function place(r) {
+  Object.assign(big.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+}
+
+function fullRect() {
+  const top = $('app-bar').getBoundingClientRect().bottom;
+  return { left: 0, top, width: document.documentElement.clientWidth, height: innerHeight - top };
+}
+
+function openTile(tile) {
+  const k = tile.dataset.k;
+  const docs = DOCS[k];
+  big.dataset.k = k;
+  $('app-big-icon').replaceChildren(tile.querySelector('.app-icon').cloneNode(true));
+  $('app-big-name').textContent = tile.querySelector('.app-tile-name').textContent;
+  $('app-big-sub').textContent = tile.querySelector('.app-tile-sub').textContent;
+  $('app-docs').replaceChildren(...(docs.length > 1 ? docs.map(([name, file]) => {
+    const a = document.createElement('a');
+    a.className = 'app-doc';
+    a.href = file;   // 보통 이동 — iframe 에 담지 않는다(로그인 redirect · 인쇄 · 사진 저장이 그대로 돌게)
+    a.innerHTML = `<span></span>${CHEVRON}`;
+    a.firstChild.textContent = name;
+    return a;
+  }) : []));
+  from = tile;
+  big.classList.remove('full');
+  place(tile.getBoundingClientRect());
+  big.hidden = false;
+  void big.offsetWidth;   // 네모 자리에서 시작하게 한 번 그린다
+  big.classList.add('full');
+  place(fullRect());
+  // 서류가 하나뿐인 네모(일정 · 알바비)는 커진 뒤 바로 그 화면으로
+  if (docs.length === 1) setTimeout(() => { location.href = docs[0][1]; }, reduced() ? 0 : MOVE_MS);
+}
+
+function closeTile(now) {
+  if (big.hidden) return;
+  big.classList.remove('full');
+  if (now || reduced() || !from) { big.hidden = true; return; }
+  place(from.getBoundingClientRect());
+  setTimeout(() => { if (!big.classList.contains('full')) big.hidden = true; }, MOVE_MS);
+}
+
+$('app-grid').addEventListener('click', (e) => {
+  const tile = e.target.closest('.app-tile');
+  if (tile) openTile(tile);
+});
+$('app-close').addEventListener('click', () => closeTile(false));
+addEventListener('resize', () => { if (big.classList.contains('full')) place(fullRect()); });
+// 휴대폰 '뒤로' 로 돌아오면 브라우저가 커진 화면째 되살릴 수 있다(bfcache) — 네모 4개 첫 화면으로
+addEventListener('pageshow', (e) => { if (e.persisted) closeTile(true); });
+
+$('app-signin').addEventListener('click', () => { signIn().catch(() => { /* 로그인 창을 닫음 등 — 상자는 그대로 */ }); });
+
+// ---------- 시작 ----------
+await initStore();
+const testToken = params.get('testToken');
+if (testToken) await signInForTest(testToken).catch(() => {});
+
+let who = null;
+onUser(async (user) => {
+  if (!user) { who = null; return staffOrLogin(); }
+  const email = who = (user.email || '').toLowerCase();
+  // 3초 안에 확인되면 그것, 끊기면(실패) 이 기기의 지난번 판정 — '없음' 과 섞지 않는다
+  const asked = myRole(email).then((r) => { keepRole(email, r); return r; }, () => null);
+  const role = (await atMost(asked)) ?? lastRole(email);
+  if (who !== email) return;   // 기다리는 동안 다른 사람으로 바뀜
+  if (role) return decide(role);
+  showLogin(true);
+  asked.then((r) => { if (r && who === email) decide(r); });   // 늦게라도 확인되면 그대로
+});
+</script>
+<script>
+if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+</script>
+</body>
+</html>

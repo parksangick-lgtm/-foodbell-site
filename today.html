@@ -75,6 +75,9 @@ a.btn-map{background:var(--white); color:var(--primary); border:1px solid var(--
 #install summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; color:var(--ink)}
 #install ol{margin:4px 0 0; padding-left:22px}
 #install li{margin:6px 0}
+/* '푸드벨 업무' 앱 창에서 넘어왔을 때만 맨 아래 '사무실 로그인' (설계 docs/superpowers/specs/2026-12-10-foodbell-app-frame-design.md 3-6) */
+#office-login{margin:8px 0 0; font-size:14px}
+#office-login a{display:inline-flex; align-items:center; min-height:44px; color:var(--ink-mute)}
 </style>
 </head>
 <body>
@@ -480,6 +483,22 @@ else {
 <script>
 // 한 번 열어 본 화면은 인터넷이 없어도 열리게 (sw.js)
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+</script>
+<script>
+// '푸드벨 업무' 앱 창(app.html 이 sessionStorage 'foodbell-app' = '1' 을 적음)에서 왔을 때만 '사무실 로그인' 줄 —
+// 직원 암호를 기억한 휴대폰은 앱이 이 화면으로 바로 넘기므로, 사장님 · 사무실이 로그인하러 갈 길 (설계 3-6). 단톡방 링크로 열면 지금과 같다.
+(function () {
+  var on = false;
+  try { on = sessionStorage.getItem("foodbell-app") === "1"; } catch (e) {}
+  if (!on) return;
+  var p = document.createElement("p");
+  p.id = "office-login";
+  var a = document.createElement("a");
+  a.href = "app.html?login=1";
+  a.textContent = "사무실 로그인";
+  p.appendChild(a);
+  document.querySelector("main").appendChild(p);
+})();
 </script>
 </body>
 </html>
