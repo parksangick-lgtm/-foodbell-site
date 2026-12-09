@@ -93,6 +93,13 @@ def session_writes_only(paths):
     return bool(paths) and all(p.startswith(SESSION_DIRS) for p in paths)
 
 
+def pull_blocked(out, incoming):
+    """안 올린 변경(git status --porcelain) 가운데 받을 파일(git diff --name-only HEAD @{u})과 겹치는 것 — 그러면 받기(pull)가 막힌다.
+    집 PC 12-05: 'behind 18 · 이 대화가 쓴 기록 1개' 로 가벼워 보였는데 그 한 파일 때문에 나흘째 못 받고 있었다 (기록장 #175)."""
+    mine = porcelain_paths(out)
+    return [f for f in incoming if any(f == p or (p.endswith('/') and f.startswith(p)) for p in mine)]
+
+
 def pc_and_repos():
     row('PC', '이름', '정상', f"{os.environ.get('COMPUTERNAME')} · 커밋 이름 {git(REPO, 'config', 'user.name')[1].strip()}")
     dirs = [REPO] + sorted(p for p in DEV.iterdir() if p.is_dir())
@@ -106,8 +113,11 @@ def pc_and_repos():
         dirty = len([l for l in out.splitlines() if l])
         lag = re.findall(r'(ahead|behind) (\d+)', head)
         own = d == DEV / 'vibe-study' and session_writes_only(porcelain_paths(out))
-        state = '정상' if not lag and (dirty == 0 or own) else '확인'
+        blocked = pull_blocked(out, git(d, 'diff', '--name-only', 'HEAD', '@{u}')[1].splitlines()) if dirty and 'behind' in head else []
+        state = '문제' if blocked else '정상' if not lag and (dirty == 0 or own) else '확인'
         note = (f' · 이 대화가 쓴 기록 {dirty}개(답이 끝나면 자동 저장)' if own else f' · 안 올린 변경 {dirty}개') if dirty else ''
+        if blocked:
+            note += f' · 받기가 막힘 — {", ".join(blocked[:5])} (안 올린 이 파일을 받을 쪽도 고침 — 이 저장소와 비교한 줄은 옛 사본 기준)'
         row('저장소', d.name, state, head.replace('## ', '') + note)
 
 
@@ -151,6 +161,27 @@ def mcp_name(line):
     return line.split(': ', 1)[0].strip()
 
 
+def mcp_row(lines):
+    """(상태, 설명, 안 됨 이름들). 'Not checked (까닭)' 은 '안 됨' 이 아니라 '안 잼' 으로 따로 센다 — 클로드 코드 2.1.337 부터
+    믿는 폴더가 아니면 로컬 MCP 를 재지 않는데, 지금 대화에서는 다 쓰이고 있었다(기록장 #175, 세 PC 다섯 번)."""
+    unchecked = [l for l in lines if 'Not checked' in l]
+    bad = [mcp_name(l) for l in lines if l not in unchecked and not l.rstrip().endswith(' Connected')]   # 표시 글자는 PC 마다 다르다(✔ · √) — 낱말로 본다 (기록장 #81)
+    detail = f'{len(lines) - len(bad) - len(unchecked)}/{len(lines)} 연결' + (f' · 안 됨: {", ".join(bad)}' if bad else '')
+    if unchecked:
+        why = sorted({m.group(1) for l in unchecked if (m := re.search(r'Not checked \((.+?)\)', l))})
+        detail += f' · 안 잼 {len(unchecked)}개: {", ".join(mcp_name(l) for l in unchecked)} (까닭: {"; ".join(why) or "표시 없음"} — 고장이 아니라 재지 않은 것)'
+    return ('확인' if bad or unchecked or not lines else '정상'), detail, bad
+
+
+def plugin_blocks(out):
+    """'claude plugin list' → [(이름, Status 글, Error 글)]. 플러그인마다 '❯ 이름' 아래 칸을 읽는다(Status 가 빠진 칸이 있어도 줄이 밀리지 않게)."""
+    found = []
+    for b in out.split('❯ ')[1:]:
+        status, error = (re.search(rf'{k}: (.+)', b) for k in ('Status', 'Error'))
+        found.append((b.split()[0], status.group(1).strip() if status else '', error.group(1).strip() if error else ''))
+    return found
+
+
 def sac_state():
     """윈도우 스마트 앱 컨트롤 — 0 꺼짐 · 1 켜짐 · 2 평가 중 · None 값 없음 (기록장 #76)."""
     try:
@@ -169,11 +200,10 @@ def claude_tools():
         return
     _, out, err = run([exe, 'mcp', 'list'], timeout=240)
     lines = [l for l in out.splitlines() if ' - ' in l]
-    bad = [mcp_name(l) for l in lines if not l.rstrip().endswith(' Connected')]   # 표시 글자는 PC 마다 다르다(✔ · √) — 낱말로 본다 (기록장 #81)
-    hint = ''
+    state, detail, bad = mcp_row(lines)
     if bad and ('uv_spawn' in out + err or sac_state() == 1):   # 집 PC 10-30: 서명 없는 exe 를 스마트 앱 컨트롤이 막자 uv_spawn 오류로 보였다 (기록장 #101)
-        hint = ' (uv_spawn 오류면 스마트 앱 컨트롤이 그 실행 파일을 막은 것일 수 있음 — 파워셸 Start-Process 로 그 exe 를 켜 보면 윈도우 문구가 나옴)'
-    row('클로드', '연결 도구(MCP)', '확인' if bad or not lines else '정상', f'{len(lines) - len(bad)}/{len(lines)} 연결' + (f' · 안 됨: {", ".join(bad)}{hint}' if bad else ''))
+        detail += ' (uv_spawn 오류면 스마트 앱 컨트롤이 그 실행 파일을 막은 것일 수 있음 — 파워셸 Start-Process 로 그 exe 를 켜 보면 윈도우 문구가 나옴)'
+    row('클로드', '연결 도구(MCP)', state, detail)
     script = DEV / 'vibe-study' / 'tools' / 'MCP-설치.ps1'
     if script.exists():
         want = re.findall(r"Add-Mcp '([\w-]+)'", script.read_text(encoding='utf-8-sig'))
@@ -181,16 +211,19 @@ def claude_tools():
         miss = [w for w in want if w not in have]
         row('클로드', 'MCP-설치.ps1 목록이 다 있나', '확인' if miss else '정상', f'없음: {", ".join(miss)} (설치 조건이 없는 PC 면 정상)' if miss else f'{len(want)}개 모두')
     _, out, _ = run([exe, 'plugin', 'list'], timeout=120)
-    names = re.findall(r'❯ (\S+)', out)
-    states = re.findall(r'Status: (.+)', out)
+    plugins = plugin_blocks(out)
+    states = [s for _, s, _ in plugins]
     # 'loaded' 는 계정 묶음(@synced)이 정상으로 올라온 상태 — '이상'으로 세지 않는다 (2026-12-02 사무실 · 노트북 헛경보 park-skills@synced)
-    failed = [n for n, s in zip(names, states) if 'enabled' not in s and 'disabled' not in s and 'loaded' not in s]
+    failed = [(n, e) for n, s, e in plugins if 'enabled' not in s and 'disabled' not in s and 'loaded' not in s]
     plist = DEV / 'vibe-study' / 'tools' / '플러그인-설치.ps1'
     ptext = plist.read_text(encoding='utf-8-sig') if plist.exists() else ''
     # @builtin 은 클로드 코드에 딸려 오는 기본 플러그인 — 설치 목록에 없는 것이 정상이라 뺀다 (2026-11-30 사무실 5개 · 집 2개 헛경보)
-    off_list = [n for n, s in zip(names, states) if 'enabled' in s and not n.endswith('@builtin') and n.split('@')[0] not in ptext]
+    off_list = [n for n, s, _ in plugins if 'enabled' in s and not n.endswith('@builtin') and n.split('@')[0] not in ptext]
+    # 이상이면 그 오류 글과 잰 폴더를 붙인다 — 같은 설치가 여는 폴더 · 대화를 연 직후냐에 따라 달라졌다 (기록장 #175)
+    why = '; '.join(f'{n}({e or "오류 글 없음"})' for n, e in failed)
     row('클로드', '플러그인', '문제' if failed else '정상',
-        f'켜짐 {sum("enabled" in s or "loaded" in s for s in states)} · 꺼짐 {sum("disabled" in s for s in states)}' + (f' · 이상: {failed}' if failed else ''))
+        f'켜짐 {sum("enabled" in s or "loaded" in s for s in states)} · 꺼짐 {sum("disabled" in s for s in states)}'
+        + (f' · 이상: {why} · 잰 폴더 {os.getcwd()}' if failed else ''))
     if off_list:
         row('클로드', '플러그인 설치 목록', '확인', f'이 PC 에만 켜져 있고 플러그인-설치.ps1 에 없음: {", ".join(off_list)} — 다른 PC 에는 안 깔림')
 
@@ -285,9 +318,21 @@ def desktop():
                     "Get-ChildItem -Path $d -Recurse -Depth 1 -Include *.lnk,*.url | ForEach-Object { if ($_.Extension -eq '.lnk') { "
                     "$l=$sh.CreateShortcut($_.FullName); [pscustomobject]@{n=$_.FullName.Substring($d.Length); "
                     "ok=[bool]($l.TargetPath -and (Test-Path -LiteralPath $l.TargetPath))} } else { [pscustomobject]@{n=$_.FullName.Substring($d.Length); ok=$true} } }")
-    food = [i for i in items if i['n'].startswith('\\푸드벨\\')]
+    food = [i['n'][len('\\푸드벨\\'):] for i in items if i['n'].startswith('\\푸드벨\\')]
     broken = [i['n'] for i in items if not i['ok']]
-    row('바탕화면', '아이콘', '확인' if broken else '정상', f'푸드벨 폴더 {len(food)}개 · 전체 {len(items)}개' + (f' · 대상 없음: {", ".join(broken)}' if broken else ''))
+    script = (REPO / '바탕화면-바로가기.ps1').read_text(encoding='utf-8-sig')
+    row('바탕화면', '아이콘', *icon_row(re.findall(r"^New-(?:Url)?Link '([^']+)'", script, re.M), food, broken, len(items)))
+
+
+def icon_row(expected, food, broken, total):
+    """(상태, 설명). 개수가 아니라 바탕화면-바로가기.ps1 이 만드는 이름(New-Link · New-UrlLink)과 '푸드벨' 폴더를 맞춰 본다 —
+    15개로 맞았는데 14개 + 상관없는 것 하나였고 전자명함이 빠져 있었다(기록장 #175, 노트북 · 집 PC)."""
+    have = {f[:-4] for f in food if f.endswith('.lnk') and '\\' not in f}
+    miss = [n for n in expected if n not in have]
+    detail = f'푸드벨 폴더 {len(expected) - len(miss)}/{len(expected)}개 · 전체 {total}개'
+    detail += f' · 빠짐: {", ".join(miss)} — 바탕화면-바로가기.bat 을 다시 실행' if miss else ''
+    detail += f' · 대상 없음: {", ".join(broken)}' if broken else ''
+    return ('확인' if miss or broken or not expected else '정상'), detail
 
 
 # ---------------------------------------------------------------- 5. 사이트
@@ -312,21 +357,32 @@ def site():
     if 'ahead' in head:
         row('사이트', '서버 = 저장본', '확인', '아직 안 올린 저장이 있어 비교하지 않음')
         return
-    pub = [f for f in files if (('/' not in f and f.endswith(('.html', '.webmanifest', '.js'))) or
-                                (f.startswith(('css/', 'js/')) and f.endswith(('.css', '.js'))))]
+    behind = re.search(r'behind (\d+)', head)
+    # 이 PC 가 아직 안 받았으면 서버는 깃허브 최신(@{u})과 비교한다 — 이 PC 저장본과 비교하면 받기만 밀린 것이 '문제' 로 나왔다(기록장 #175)
+    ref = '@{u}' if behind else 'HEAD'
+    pub = [f for f in git(REPO, 'ls-tree', '-r', '--name-only', ref)[1].splitlines()
+           if (('/' not in f and f.endswith(('.html', '.webmanifest', '.js'))) or (f.startswith(('css/', 'js/')) and f.endswith(('.css', '.js'))))]
     diff = []
     for f in pub:
-        blob = subprocess.run(['git', '-C', str(REPO), 'show', f'HEAD:{f}'], capture_output=True).stdout
+        blob = subprocess.run(['git', '-C', str(REPO), 'show', f'{ref}:{f}'], capture_output=True).stdout
         if http(SITE + urllib.parse.quote(f))[2] != blob:
             diff.append(f)
-    probe = subprocess.run(['git', '-C', str(REPO), 'show', 'HEAD:index.html'], capture_output=True).stdout + b' '
+    probe = subprocess.run(['git', '-C', str(REPO), 'show', f'{ref}:index.html'], capture_output=True).stdout + b' '
     if probe == http(SITE + 'index.html')[2]:
         row('사이트', '서버 = 저장본', '문제', '측정 실패 — 일부러 바꾼 대조가 같게 나옴')
         return
-    age = time.time() - int(git(REPO, 'log', '-1', '--format=%ct')[1].strip() or 0)
-    state = '정상' if not diff else ('확인' if age < 300 else '문제')
-    row('사이트', f'서버 = 저장본 (화면 파일 {len(pub)}개)', state,
-        '모두 같음' if not diff else f'다름: {", ".join(diff[:5])}' + (' — 방금 올려서 배포 중일 수 있음, 몇 분 뒤 다시' if age < 300 else ''))
+    age = time.time() - int(git(REPO, 'log', '-1', '--format=%ct', ref)[1].strip() or 0)
+    row('사이트', f'서버 = 저장본 (화면 파일 {len(pub)}개)', *server_row(diff, age, int(behind.group(1)) if behind else 0))
+
+
+def server_row(diff, age, behind):
+    """(상태, 설명). diff = 서버와 다른 화면 파일, age = 비교한 판을 올린 지 몇 초, behind = 이 PC 가 못 받은 저장 수(0 이면 이 PC 저장본과 비교)."""
+    if not diff:
+        return ('확인', f'이 PC 가 아직 안 받음(behind {behind}) — 서버는 깃허브 최신과 같음') if behind else ('정상', '모두 같음')
+    against = ' (깃허브 최신과 비교)' if behind else ''
+    if age < 300:
+        return '확인', f'다름: {", ".join(diff[:5])}{against} — 방금 올려서 배포 중일 수 있음, 몇 분 뒤 다시'
+    return '문제', f'다름: {", ".join(diff[:5])}{against}'
 
 
 # ---------------------------------------------------------------- 6. 사무실 PC 만 — PDF 프로그램 · n8n · 실제 저장소
@@ -430,11 +486,28 @@ def office():
     row('사무실', '백업 엑셀', '정상' if any(p.exists() for p in bk) else '문제', next((p.name for p in bk if p.exists()), '오늘 · 어제 것이 없음'))
     db = fsdb.open_db(fsdb.KEY_PROD)
     events = [(d.id, d.to_dict()) for d in db.collection('events').stream()]
-    want = set(pdf_sync.targets(WORK_ROOT, events).values())   # 겹치는 이름을 가른 뒤의 자리(기록장 #95)
+    tg = pdf_sync.targets(WORK_ROOT, events)   # 겹치는 이름을 가른 뒤의 자리(기록장 #95)
+    want = set(tg.values())
     have = set((WORK_ROOT / f'{pdf_sync.SEASON}년 PDF (휴대폰용)').rglob('*.pdf'))
-    miss, extra = len(want - have), len(have - want)
-    row('사무실', 'PDF = 날짜 있는 행사', '정상' if not miss and not extra else '확인',
-        f'행사 {len(want)} · PDF {len(have)}' + (f' · 없는 PDF {miss} · 남는 PDF {extra} (방금 고쳤으면 5분 뒤 다시)' if miss or extra else ''))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    recent = {tg[id] for id, ev in events if id in tg and ev.get('updatedAt') and now - ev['updatedAt'] < PDF_RECENT}
+    row('사무실', 'PDF = 날짜 있는 행사', *pdf_row(len(want), len(have), len(want - have), len((want - have) - recent), len(have - want)))
+
+
+PDF_RECENT = datetime.timedelta(hours=3)   # 이보다 최근에 고친 행사의 PDF 는 그리는 중일 수 있다 — 인쇄 묶음 44개를 옮기면 한두 시간 걸린다
+PDF_STUCK_LIMIT = 3                        # 오래된 행사의 없는 PDF 가 이보다 많으면 '문제'
+
+
+def pdf_row(n_want, n_have, miss, stuck, extra):
+    """(상태, 설명). stuck = 없는 PDF 가운데 PDF_RECENT 넘게 안 고친 행사 것 — 기다려도 생기지 않는다.
+    12-02 사무실: 132 중 126 이 사흘째 없었는데 '확인 · 방금 고쳤으면 5분 뒤 다시' 로 떠서 기다릴 일로 읽혔다(기록장 #172)."""
+    detail = f'행사 {n_want} · PDF {n_have}'
+    if stuck > PDF_STUCK_LIMIT:
+        return '문제', (detail + f' · 없는 PDF {miss}(그중 {PDF_RECENT.seconds // 3600}시간 넘게 안 고친 행사 {stuck}) · 남는 PDF {extra}'
+                        ' — 기다릴 일 아님: PDF 프로그램이 새 코드면 다음 차례(한 시간 안)에 다시 그린다(많으면 몇 시간). 원드라이브 휴지통도 확인')
+    if miss or extra:
+        return '확인', detail + f' · 없는 PDF {miss} · 남는 PDF {extra} (방금 고쳤으면 5분 뒤 다시)'
+    return '정상', detail
 
 
 def rules_verdict(live, head, hist, outside='문제'):

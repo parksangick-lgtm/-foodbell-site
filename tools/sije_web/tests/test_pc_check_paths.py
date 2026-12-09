@@ -139,3 +139,86 @@ def test_rules_edited_outside_repo():
     edited = OLD_RULES + '// 콘솔에서 고침\n'
     assert pc.rules_verdict(edited, NEW_RULES, HIST)[0] == '문제'
     assert pc.rules_verdict(edited, NEW_RULES, HIST, outside='확인')[0] == '확인'   # 시험 프로젝트는 '확인'(예전 그대로)
+
+
+# 기록장 #172 (2026-12-02 사무실): 휴대폰용 PDF 132 중 126 이 사흘째 없었는데 '확인 · 방금 고쳤으면 5분 뒤 다시' 였다.
+def test_many_old_missing_pdfs_is_problem_without_wait_hint():
+    state, detail = pc.pdf_row(132, 6, 126, 126, 0)
+    assert state == '문제' and '5분' not in detail and '126' in detail
+
+
+def test_few_or_recent_missing_pdfs_stay_check():   # 대조 — 방금 고친 것(인쇄 묶음 44개 옮기기 포함)은 기다릴 일
+    assert pc.pdf_row(132, 131, 1, 0, 0)[0] == '확인' and '5분' in pc.pdf_row(132, 131, 1, 0, 0)[1]
+    assert pc.pdf_row(132, 88, 44, 0, 0)[0] == '확인'
+    assert pc.pdf_row(132, 132, 0, 0, 0) == ('정상', '행사 132 · PDF 132')
+
+
+# 기록장 #175 (2026-12-04 노트북): behind 1 인 PC 에서 '서버 = 저장본 — 다름: privacy.html, sije-list.html' 이 '문제' 였다.
+def test_server_same_as_github_while_pc_behind_is_check():
+    state, detail = pc.server_row([], 99999, 1)
+    assert state == '확인' and '아직 안 받음' in detail
+
+
+def test_server_differs_from_github_is_still_problem():   # 대조 — 깃허브 최신과도 다르면 그대로 '문제'
+    assert pc.server_row(['privacy.html'], 99999, 1)[0] == '문제'
+    assert pc.server_row(['privacy.html'], 99999, 0)[0] == '문제'
+    assert pc.server_row(['privacy.html'], 60, 1)[0] == '확인'
+    assert pc.server_row([], 99999, 0) == ('정상', '모두 같음')
+
+
+# 기록장 #175: 플러그인 '이상' 이 이름만 보여 줘서 손으로 plugin list 를 다시 돌려야 했다 — 그때 나온 모양 그대로.
+PLUGINS = ('Installed plugins:\n\n'
+           '  ❯ superpowers@anthropic-plugin-directory\n    Version: 5.0.7\n    Scope: project\n'
+           '    Status: ✘ failed to load\n    Error: Marketplace anthropic-plugin-directory not found\n\n'
+           '  ❯ episodic-memory@superpowers-marketplace\n    Version: 1.6.0\n    Scope: user\n    Status: ✔ enabled\n\n'
+           '  ❯ park-skills@synced\n    Version: 1.0.0\n    Status: loaded\n')
+
+
+def test_plugin_blocks_keep_error_text():
+    got = pc.plugin_blocks(PLUGINS)
+    assert got[0] == ('superpowers@anthropic-plugin-directory', '✘ failed to load', 'Marketplace anthropic-plugin-directory not found')
+    assert [n for n, _, e in got if e] == ['superpowers@anthropic-plugin-directory']   # 대조 — 멀쩡한 것은 오류 글이 없다
+    assert got[2] == ('park-skills@synced', 'loaded', '')
+
+
+# 기록장 #175 (2.1.337 부터): 믿는 폴더가 아니면 로컬 MCP 를 'Not checked' 로 — 대화에서는 다 쓰이고 있었다.
+MCP_NOW = MCP_LINES[:3] + [
+    'playwright: npx @playwright/mcp@latest - Not checked (folder not trusted; run claude here)',
+    'excel: C:\\x\\python.exe -m excel_mcp stdio - Not checked (folder not trusted; run claude here)',
+    'claude.ai Notion: https://mcp.notion.com/mcp - ! Needs authentication']
+
+
+def test_mcp_not_checked_is_counted_apart_with_reason():
+    state, detail, bad = pc.mcp_row(MCP_NOW)
+    assert bad == ['claude.ai Notion'] and state == '확인'               # 진짜 안 되는 것만 '안 됨'
+    assert '3/6 연결' in detail and '안 잼 2개: playwright, excel' in detail and 'folder not trusted' in detail
+    assert 'playwright' not in detail.split('안 잼')[0]
+
+
+def test_mcp_all_connected_is_ok():   # 대조
+    assert pc.mcp_row(MCP_LINES) == ('정상', '4/4 연결', [])
+
+
+# 기록장 #175: '푸드벨 폴더 15개' 가 정상이었는데 14개 + 상관없는 것 하나, 전자명함이 빠져 있었다.
+ICONS = ['푸드벨 시작', '푸드벨 저장', '푸드벨 전자명함']
+
+
+def test_icon_missing_from_script_list_is_check():
+    food = ['푸드벨 시작.lnk', '푸드벨 저장.lnk', 'AI-Agent-Wiki-Template-v1.0.0\\x.lnk']
+    state, detail = pc.icon_row(ICONS, food, [], 29)
+    assert state == '확인' and '빠짐: 푸드벨 전자명함' in detail and '2/3' in detail
+
+
+def test_icons_all_there_is_ok():   # 대조
+    assert pc.icon_row(ICONS, [n + '.lnk' for n in ICONS], [], 29)[0] == '정상'
+
+
+# 기록장 #175 (2026-12-05 집 PC): behind 18 인데 안 올린 한 파일이 받을 쪽에도 있어 나흘 동안 못 받았다.
+def test_dirty_file_also_incoming_blocks_pull():
+    assert pc.pull_blocked(' M skill-observations/checkpoints.log\n', ['skill-observations/checkpoints.log', 'tools/a.py']) == [
+        'skill-observations/checkpoints.log']
+    assert pc.pull_blocked('?? skill-updates/2026-12-05/\n', ['skill-updates/2026-12-05/a.md']) == ['skill-updates/2026-12-05/a.md']
+
+
+def test_dirty_file_not_incoming_does_not_block():   # 대조
+    assert pc.pull_blocked(' M handoff/진행중.md\n', ['tools/a.py']) == []
