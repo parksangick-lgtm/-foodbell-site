@@ -4,6 +4,8 @@ r"""바뀐 행사만 PDF 로 — 원드라이브 '…\2026년 PDF (휴대폰용)
 - 확정인데 아직 인쇄해 묶지 않은 것(인쇄 표시 printedAt 이 없거나 그 뒤에 고친 것)은 '확정 (인쇄 전)' 폴더로.
   인쇄한 뒤 printed.py 로 표시하면 다음 차례에 '확정' 으로 옮긴다 (2026-10-26 사장님 — 인쇄해 둔 묶음과 섞이지 않게).
 - 실패(그리기 오류 · 1쪽이 아님 · 잘린 글자)는 기록하고 다음 차례에 다시. 이미 만든 판은 다시 그리지 않는다.
+  단 그 PDF 가 없어졌으면(원드라이브에서 지워짐 — 2026-12-02 132개 중 126개, 기록장 #172) 다시 그린다. 그러려고, 또 예전 행사의
+  실패를 다시 하려고 저장소 전체를 읽는 것은 한 시간에 한 번까지(REPAIR_EVERY).
 - 이름이 겹치지 않게 (2026-11-05 사장님, 기록장 #95): fileLabel 도 장소도 비면 ' ' + 시간. 그래도 같은 폴더에 같은 이름이면
   id 순으로 뒤의 것에 ' (2)', ' (3)'. 겹침은 모든 행사를 보고 정한다 — 상태 기록의 이름 목록(names)에 행사마다 폴더 · 이름 앞부분을
   두고, 다른 행사 때문에 이름이 바뀌는 행사가 생기면 그 차례에 전체를 한 번 읽어 다시 그린다(평소에는 바뀐 것만 읽는다).
@@ -14,6 +16,7 @@ import datetime
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from tools.sije_web.render_pdf import clipped_words
@@ -21,6 +24,7 @@ from tools.sije_web.render_pdf import clipped_words
 SEASON = 2026   # PDF 폴더 연도 = 시제철 — 미확정 · 주문없음 행사는 작년 날짜를 들고 있어서 날짜에서 뽑지 않는다
 STATE_FILE = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'foodbell-sije' / 'state.json'
 PENDING = '확정 (인쇄 전)'
+REPAIR_EVERY = 3600   # 지워진 PDF · 예전 행사 실패 때문에 저장소 전체를 다시 읽는 것은 이 초마다 한 번까지
 
 
 def _iso(v) -> str:
@@ -148,13 +152,22 @@ def sync_once(source, work_root: Path, state: dict, render) -> dict:
     changed = source.changed_since(None if full else state.get('since'))
     want = note(changed, full)
     seen = {id for id, _ in changed}
-    if not full and any(id not in seen and id in paths and (paths[id] != p or p in shared) for id, p in want.items()):
+    retry = set(state.get('retry', []))      # 지난 차례에 실패한 행사 — 바뀐 것만 읽으면 예전 행사는 다시 안 온다(기록장 #172)
+    if not full:
         # 다른 행사 때문에 이름이 바뀌는 행사가 있다 — 그 행사 내용으로 다시 그리려고 이번 차례에 전체를 읽는다
-        changed = source.changed_since(None)
-        want = note(changed, True)
+        renamed = any(id not in seen and id in paths and (paths[id] != p or p in shared) for id, p in want.items())
+        # 밖에서 지워진 PDF · 지난 실패 — 같은 까닭으로 전체를 읽되, 계속 실패해도 한 시간에 한 번까지(5분마다면 하루 3만 번 넘게 읽는다)
+        lost = any(id not in seen and (id in retry or not Path(p).exists()) for id, p in want.items())
+        repair = lost and time.time() - state.get('repair_at', 0) >= REPAIR_EVERY
+        if repair:
+            state['repair_at'] = time.time()
+        if renamed or repair:
+            changed = source.changed_since(None)
+            want = note(changed, True)
     for id, ev in changed:
         version = _iso(ev.get('updatedAt'))
-        if done.get(id) == version and (id not in want or (paths.get(id) == want[id] and want[id] not in shared)):
+        if done.get(id) == version and (id not in want or (paths.get(id) == want[id] and want[id] not in shared
+                                                           and Path(want[id]).exists())):
             continue
         if not ev.get('date'):            # 새 행사는 날짜 없이 시작한다 — 날짜가 생기면(판이 바뀌면) 그때 만든다
             skipped.append((id, '날짜 없음'))
@@ -191,4 +204,5 @@ def sync_once(source, work_root: Path, state: dict, render) -> dict:
                 stale.append(old)
     if changed and not failed:          # 실패가 있으면 since 를 그대로 둬서 다음 차례에 다시 받는다
         state['since'] = max(_iso(ev.get('updatedAt')) for _, ev in changed)
+    state['retry'] = sorted(((retry - {id for id, _ in changed}) & set(names)) | {id for id, _ in failed})
     return {'made': made, 'removed': removed, 'failed': failed, 'skipped': skipped}
