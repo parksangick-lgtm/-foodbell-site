@@ -217,6 +217,52 @@ def test_render_failure_is_retried_next_run(tmp_path):
     assert render.calls.count('나') == 1        # 이미 만든 것은 다시 안 그린다
 
 
+class CountingSource(FakeSource):
+    """전체 읽기(changed_since(None)) 횟수를 센다 — 저장소 읽기 비용."""
+    full_reads = 0
+
+    def changed_since(self, since):
+        self.full_reads += since is None
+        return super().changed_since(since)
+
+
+def test_pdf_deleted_from_outside_is_redrawn(tmp_path):
+    """기록장 #172: 원드라이브에서 PDF 가 지워져도 행사가 안 바뀌면 다시 안 그렸다 — 없는 PDF 는 '안 그림' 으로 친다."""
+    src = CountingSource({'a': ev_at(1, place='가'), 'b': ev_at(2, place='나')})
+    render, state = make_render(), {}
+    sync_once(src, tmp_path, state, render)
+    Path(state['paths']['a']).unlink()
+    result = sync_once(src, tmp_path, state, render)
+    assert [p.name for p in result['made']] == [pdf_name(src.events['a'])] and Path(state['paths']['a']).exists()
+    assert render.calls == ['가', '나', '가']                       # b 는 다시 안 그린다
+
+
+def test_nothing_missing_means_no_full_read(tmp_path):
+    """대조군: PDF 가 다 있으면 전체를 다시 읽지 않는다 (처음 한 번만)."""
+    src = CountingSource({'a': ev_at(1, place='가'), 'b': ev_at(2, place='나')})
+    render, state = make_render(), {}
+    sync_once(src, tmp_path, state, render)
+    assert sync_once(src, tmp_path, state, render)['made'] == [] and src.full_reads == 1
+
+
+def test_failed_redraw_of_old_event_is_retried_but_full_read_once_an_hour(tmp_path):
+    """기록장 #172 둘째 구멍: 전체를 읽어 다시 그린 예전 행사가 실패하면 영영 다시 안 했다.
+    이제 다시 하되, 저장소 전체 읽기는 한 시간에 한 번까지 (계속 실패해도 5분마다 전체를 읽지 않게)."""
+    src = CountingSource({'a': ev_at(1, place='가'), 'b': ev_at(2, place='나')})
+    state = {}
+    sync_once(src, tmp_path, state, make_render())
+    for p in state['paths'].values():
+        Path(p).unlink()
+    second = sync_once(src, tmp_path, state, make_render(fail={'가'}))
+    assert [i for i, _ in second['failed']] == ['a'] and len(second['made']) == 1 and src.full_reads == 2
+    render = make_render()
+    assert sync_once(src, tmp_path, state, render)['made'] == [] and render.calls == [] and src.full_reads == 2   # 한 시간 안 — 안 읽음
+    state['repair_at'] -= 3600
+    third = sync_once(src, tmp_path, state, render)
+    assert [p.name for p in third['made']] == [pdf_name(src.events['a'])] and render.calls == ['가'] and src.full_reads == 3
+    assert state['retry'] == []
+
+
 def test_clipped_pdf_counts_as_failure(tmp_path):
     src = FakeSource({'a': ev_at(1, place='가')})
     result = sync_once(src, tmp_path, {}, make_render(clip={'가'}))
