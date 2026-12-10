@@ -132,6 +132,13 @@ upstream commits on the log. Then re-read each skill loaded earlier in the
 session whose master changed since that line (`git log --since="<that
 time>" -- <skill dir>` in the master's repository, or its files' mtime
 outside git): the copy in context is the old one.
+A subagent started by another agent in the same conversation inherits the
+activation rule but not the job: when `checkpoints.log` holds a
+`session-start scan` line younger than 12 hours, it skips steps 1–3 and
+writes no trace lines; it still runs the per-skill body lookup for any
+skill whose rules it applies; and it writes no observations — it lists
+candidates at the end of its report, and the caller logs them (a caller
+that is itself a subagent passes them up the same way).
 
 1. **Storage.** The existence check for `skill-observations/` is also
    the workspace-mount probe — one `ls` of the pinned path, run in this
@@ -190,7 +197,10 @@ outside git): the copy in context is the old one.
 
    Output at that moment means earlier sessions' writes never left this
    machine — say so in one line; the other machines are reading a log
-   without them. That check sees only uncommitted files, so check the
+   without them. Where a harness hook appends to the log before your
+   first tool call, this output is never empty: read the dates inside
+   `git diff`, and only lines older than this session mean an earlier
+   session never saved. That check sees only uncommitted files, so check the
    last hop as well — one fetch, the commits touching the log on either
    side, and whether any id now sits on two files:
 
@@ -218,8 +228,12 @@ outside git): the copy in context is the old one.
    printf 'ids: %s files, highest %s, floor %s\n' "$n" "${top:-none}" "${v:-none}"
    ```
 
-   Act on the words, not on the numbers. `behind only` and `ahead only`
-   are lag: say so in one line and carry on. **`DIVERGED` is not lag.**
+   Act on the words, not on the numbers. `ahead only` is lag: say so in
+   one line and carry on. `behind only` means everything read from the
+   workspace is stale by the same amount: pull (`git pull --autostash`,
+   so the log's own uncommitted lines cannot block it) before step 2 and
+   before reading any synced handoff file; if the pull fails, say so and
+   carry on. **`DIVERGED` is not lag.**
    Under a hook that commits for you, both counts above zero mean the
    hook's pull has been conflicting and aborting on every turn: local
    commits pile up, every later session starts with a clean tree, and the

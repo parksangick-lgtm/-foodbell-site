@@ -317,8 +317,10 @@ files the entry lists as left out of the upload. Both exceptions are
 load-bearing: a mirror commonly stores LF where the masters are CRLF, and
 the left-out files read as missing, so a plain `diff -rq` flags nearly
 every skill and buries the real drift in noise. A host may also refold
-the frontmatter `description:` onto one line — the same content — so
-read a SKILL.md-only difference before calling it drift. A mirror that lags the master is an upload that has
+the frontmatter `description:` onto one line, or into one double-quoted
+line with escaped inner quotes — the same content — so compare the
+parsed value (a YAML parse), or accept "body identical, only the
+description line differs", before calling it drift. A mirror that lags the master is an upload that has
 not landed: the entry stays, saying so, even when the local install
 diffs clean.
 
@@ -949,9 +951,10 @@ it, because a different hand updates it. Where the harness mirrors those
 copies read-only on disk (e.g. Claude Code, under
 `~/.claude/skills/synced/<account>/<name>/`), check at staging time
 whether the staged skill has one. If it does, its manifest entry says
-"also upload to the account", names the upload file — a copy of the
-`.skill` bundle named `<name>.zip`, written beside it, since the bundle
-is already a zip of `<name>/…` — and lists any files the upload leaves
+"also upload to the account", names the upload file — the `.skill`
+bundle itself, not a `.zip` copy: the hosted dialog's type filter listed
+only `*.skill` and `*.md` as of 2026-12-01, so a zip is silently hidden —
+and lists any files the upload leaves
 out on purpose, which the reconciliation (Step 1) then excepts. (Observed:
 three skills' account copies sat four weeks behind masters whose local
 installs had all landed, so phone sessions ran rules already fixed on
@@ -960,7 +963,10 @@ the file: the click path as last observed, dated and labelled as UI that
 drifts, preferring the host's in-place "upload new version" action on the
 existing skill over delete-and-reupload, which loses the enable state and
 any sharing. A generic upload entry on the same page may expect a
-different package format. When the user's screen contradicts the path or
+different package format. Say that the dialog is pick-and-open, not a
+drop target, and that once the file is chosen the file box is not clicked
+again — it reopens the picker, and an open picker (perhaps on another
+screen) leaves the upload button dead. When the user's screen contradicts the path or
 the vendor's documentation, the screen wins — ask for it before a second
 guess. After the user reports the upload, do not diff the mirror at once:
 poll its SKILL.md mtime for up to ~10 minutes (observed lag ~4.5 min),
@@ -971,6 +977,13 @@ lagging. (Observed: a delivery that named only the zip drew "where do I
 upload this?"; the hosted UI had been renamed since its documentation,
 the obvious upload button expected a plugin package, and four screenshot
 round-trips found the per-skill "upload new version" item.)
+Where skills reach the account through a marketplace plugin the user
+maintains, installing to the master is the whole delivery: no upload
+file, only the plugin's update step for the user to press. The local
+copy is then written by a sync round at session start, so do not poll
+inside the session — read the manifest beside it (generation directory,
+server update time) and verify over two session starts: the first
+fetches, the second runs it.
 
 **Staging manifest.** Every delivery appends one entry to
 `[workspace folder]/skill-updates/PENDING.md`: the skill, the date

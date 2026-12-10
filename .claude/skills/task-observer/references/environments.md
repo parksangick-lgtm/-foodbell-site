@@ -126,6 +126,8 @@ check, frontmatter scan, review trigger). Loading the skill and running
 the protocol are separate steps; a session that loads the file and stops
 has activated nothing. Any turn that will involve a tool call counts; do
 not classify the session as "too simple" from its opening message.
+Delegated subagents: see the re-arm paragraph of the Session Start
+Protocol.
 
 Select skills on the DECISION the request is about, not on the artefact it
 arrived as. Name what the user is deciding, then match the installed skill
@@ -277,6 +279,13 @@ Five follow-ups make either choice hold:
   machines stalled in three days, each found only by a manual check, each
   needing ids renumbered by hand; later, two machines apart for a day
   each issued the same id, and the union-merged floor let it through.)
+  `merge=union` covers committed divergence only: a pull refuses an
+  uncommitted change to the same file before any merge driver runs. A
+  session-start hook that appends to a tracked file therefore needs a
+  pull that tolerates it (`git pull --autostash`), or one session that
+  closes before its commit step freezes that machine's copy of the whole
+  repository. (Observed: one such line stopped a machine's pulls for four
+  days.)
 - **Chain a count hook behind the sync hook, in one command.** When the
   log reaches this machine through a sync hook on the session-start
   event, a second hook on the same event that counts or reports the log
