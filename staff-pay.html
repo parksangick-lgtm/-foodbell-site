@@ -786,11 +786,11 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
       return { label: getText("issue"), issue: getText("issue"), total: getText("total"), count: getText("count") };
     },
     /* 3단계 서류 잇기 — 일정표에서 받은 칸 (2026-11-18 보완 12번): 이름마다 한 줄(모자라면 더함) · 지급일과 줄마다 행사 날짜 = 일정표 날짜.
-       일당 · 행사는 비워 둔다(사장님이 넣는다). 전화 · 은행 · 계좌는 지난 지급내역서(past — 최근에 고친 순, 공통 부품이 prefillPast 장까지 읽어 넘김)에서
+       행사 칸 = places[i](그 사람 줄의 장소, 사장님 2026-12-11 — 옛 꾸러미처럼 없으면 빈칸). 일당은 비워 둔다(사장님이 넣는다). 전화 · 은행 · 계좌는 지난 지급내역서(past — 최근에 고친 순, 공통 부품이 prefillPast 장까지 읽어 넘김)에서
        같은 이름(빈칸 무시)의 가장 최근 값 — 빈 값은 건너뛴다. 못 찾으면 비운다 */
     prefillPast: 50,
     prefill: function (f, past) {
-      var names = f.names || [], m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f.date || "");
+      var names = f.names || [], places = f.places || [], m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f.date || "");
       var d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : null, dow = d ? " (" + "일월화수목금토"[d.getDay()] + ")" : "";
       setText("paydate", d ? fmtDateKR(d) + dow : "");
       var tb = sheet.querySelector("table.stmt tbody");
@@ -816,7 +816,7 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
         put("date", d ? (d.getMonth() + 1) + "/" + d.getDate() + dow : "");
         if (i >= names.length) return;
         var o = known[key(names[i])] || {};
-        put("name", names[i]); put("tel", o.tel || ""); put("acct", o.acct || "");
+        put("name", names[i]); put("event", places[i] || ""); put("tel", o.tel || ""); put("acct", o.acct || "");
       });
       recalc();
     },
@@ -832,7 +832,7 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 </script>
 <script type="module">import { readNumber } from './js/docs/amount.js?v=1'; window.readNumber = readNumber;   /* 금액 칸의 '15만' 읽기 */</script>
-<script type="module" src="js/docs/doc-page.js?v=23"></script>
+<script type="module" src="js/docs/doc-page.js?v=24"></script>
 <script src="js/app-back.js?v=2"></script>
 
 

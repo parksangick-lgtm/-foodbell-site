@@ -4,7 +4,7 @@
 import { KINDS, sortDocs, listOrder, editedText, rowCells, filterDocs } from './doc-model.js?v=2';   // 판 번호 — listOrder 를 더했다(11-18), 고치면 올린다
 import {
   putBundle, takeBundle, quoteToEvent, eventQuoteToEvent, quoteToStatement, quoteToWorksheet, scheduleToPay, NOTES_KEY as NOTES,
-} from './handoff.js?v=8';   // 새 export(scheduleToPay, 11-18 보완 12번) — 옛 사본이 오면 화면이 멈춘다(기록장 #78). sheet-page.js 는 ?v=7
+} from './handoff.js?v=9';   // 새 export(scheduleToPay, 11-18 보완 12번) — 옛 사본이 오면 화면이 멈춘다(기록장 #78). sheet-page.js · daily-schedule.html 도 ?v=9
 import { dashTelsIn } from './phone.js';
 import {
   initStore, onUser, signIn, signInForTest, signOutUser, watchDocs, watchDoc, createDoc, saveDoc, removeDoc, atMost, myRole, publishShare,

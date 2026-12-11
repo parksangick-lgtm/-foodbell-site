@@ -144,15 +144,17 @@ export function eventToWorksheet(ev) {
   };
 }
 
-// 일일 일정표 → 알바비 지급내역서 (2026-11-18 보완 12번). src = 일정표 화면의 handoff() 값 { date: 'YYYY-MM-DD'(못 읽으면 ''), names: 그날 담당 이름 }.
-// 일당 · 행사는 안 옮긴다(사장님이 넣는다). 전화 · 계좌는 받는 화면이 지난 지급내역서에서 이어받는다.
+// 일일 일정표 → 알바비 지급내역서 (2026-11-18 보완 12번). src = 일정표 화면의 handoff() 값 { date: 'YYYY-MM-DD'(못 읽으면 ''), names: 그날 담당 이름,
+// places: names 와 같은 차례로 그 사람 줄의 장소(' / ' 로 이은 글, 없으면 '') }. places 는 행사 칸으로 간다(사장님 2026-12-11) —
+// 옛 일정표 화면 · 옛 꾸러미처럼 배열이 아니면 빈 배열(행사 칸이 빌 뿐). 일당은 안 옮긴다(사장님이 넣는다). 전화 · 계좌는 받는 화면이 지난 지급내역서에서 이어받는다.
 export function scheduleToPay(src) {
   const date = src.date || '';
   const names = src.names || [];
+  const places = Array.isArray(src.places) ? src.places : [];
   const notes = [];
   if (!date) notes.push(NO_DATE);
   if (!names.length) notes.push('담당 이름을 읽지 못했습니다 — 직접 넣어 주세요');
-  return { fields: { date, names }, notes };
+  return { fields: { date, names, places }, notes };
 }
 
 export function putBundle(storage, to, built, now) {

@@ -555,7 +555,7 @@ import { readNumber } from './js/docs/amount.js?v=1';
 import { parseOrder } from './js/docs/order-text.js?v=4';
 import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from './js/docs/cards.js?v=6';
 import { staffNames, staffView, staffSummary, staffRowText, unknownText } from './js/docs/confirm.js?v=2';
-import { parseAmount } from './js/docs/handoff.js?v=8';   // 확정 행사 불러오기의 금액 — 다른 서류 잇기와 같은 내역서 규칙 (doc-page.js 와 같은 주소)
+import { parseAmount } from './js/docs/handoff.js?v=9';   // 확정 행사 불러오기의 금액 — 다른 서류 잇기와 같은 내역서 규칙 (doc-page.js 와 같은 주소)
 import { splitCar, joinCar } from './js/docs/staff-car.js?v=1';
 
 const SITE = 'https://foodbell.kr/';
@@ -1625,11 +1625,14 @@ window.FoodbellDoc = {
     const names = [...new Set(rows.flatMap((r) => staffNames(r.staff)))];
     return { date: ymd(), label: label(), lunar: getText('lunar'), order: getText('order'), memo: getText('memo'), rows, names };
   },
-  // 서류 잇기 — '이 일정표로 알바비 지급내역서 만들기' 로 넘길 것 (2026-11-18 보완 12번): 일정 날짜(못 읽으면 '') · 그날 담당 이름(나온 차례대로 한 번씩).
-  // 연기 · 취소 줄의 담당은 뺀다 — 그날 일을 안 했으니 알바비를 줄 사람이 아니다(건수 · 합계에서도 빠지는 줄). 다른 줄에도 있으면 그 줄로 들어간다
+  // 서류 잇기 — '이 일정표로 알바비 지급내역서 만들기' 로 넘길 것 (2026-11-18 보완 12번): 일정 날짜(못 읽으면 '') · 그날 담당 이름(나온 차례대로 한 번씩)
+  // · places(names 와 같은 차례 — 그 사람이 담당한 줄의 장소를 나온 차례대로 ' / ' 로 이음, 같은 장소는 한 번 · 빈 장소는 건너뜀, 없으면 '' — 알바비 행사 칸, 사장님 2026-12-11).
+  // 연기 · 취소 줄은 담당도 장소도 뺀다 — 그날 일을 안 했으니 알바비를 줄 일이 아니다(건수 · 합계에서도 빠지는 줄). 다른 줄에도 있으면 그 줄로 들어간다
   handoff() {
-    const names = [...new Set(rowsData().filter((r) => !r.state).flatMap((r) => staffNames(r.staff)))];
-    return { date: parseDay(getText('date')) ? ymd() : '', names };
+    const rows = rowsData().filter((r) => !r.state);
+    const names = [...new Set(rows.flatMap((r) => staffNames(r.staff)))];
+    const places = names.map((n) => [...new Set(rows.filter((r) => r.place && staffNames(r.staff).includes(n)).map((r) => r.place))].join(' / '));
+    return { date: parseDay(getText('date')) ? ymd() : '', names, places };
   },
   // 직원 확인 칸 — 공통 부품이 게시판 한 장 { at, names, marks, opens } · 못 읽음 { error } · null 을 넘긴다(주인만). 위 drawConfirm.
   // 정보 · 오류를 받으면(주인으로 열린 것) 이 브라우저에 사장님 표시 — 같은 크롬으로 연 직원 화면은 열어본 기록을 안 남긴다(2026-11-30 설계 3 · 4절)
@@ -1649,7 +1652,7 @@ fillFresh();
 // 인터넷이 없어도 한 번 열어 본 목록 · 서류가 열리게 (sw.js)
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 </script>
-<script type="module" src="js/docs/doc-page.js?v=23"></script>
+<script type="module" src="js/docs/doc-page.js?v=24"></script>
 <script src="js/app-back.js?v=2"></script>
 </body>
 </html>

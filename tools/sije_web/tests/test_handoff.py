@@ -417,7 +417,7 @@ def past_pay(test_db, made, rows, days_ago):
 
 def test_daily_to_staff_pay(pc, repo_url, custom_token, test_db, made):
     """일정표 → 알바비 지급내역서: 그날 담당 이름마다 한 줄(나온 차례대로 한 번씩 · 취소 줄의 담당은 뺌) · 지급일과 줄 날짜 = 일정표 날짜,
-    일당 · 행사는 빈칸. 전화 · 계좌는 지난 지급내역서에서 같은 이름(빈칸 무시)의 가장 최근 값 — 빈 값은 건너뛴다.
+    일당은 빈칸 · 행사 칸 = 그 사람 줄의 장소(이 시험은 장소를 안 넣어서 빈칸 — 장소는 아래 test_daily_to_staff_pay_places). 전화 · 계좌는 지난 지급내역서에서 같은 이름(빈칸 무시)의 가장 최근 값 — 빈 값은 건너뛴다.
     지난 지급내역서에 없는 이름은 비움(대조). 이름 · 전화는 주소에 안 실린다. 만들기 줄은 인쇄에 안 나온다."""
     past_pay(test_db, made, [('가짜 일', '010-0000-0001', '가짜은행 111-0001')], days_ago=2)   # 옛것 — 이름에 빈칸
     past_pay(test_db, made, [('가짜일', '010-0000-0002', '')], days_ago=1)                     # 최근 것 — 계좌가 비어 옛것에서
@@ -449,10 +449,40 @@ def test_daily_to_staff_pay(pc, repo_url, custom_token, test_db, made):
     assert text_of(pc, '[data-k="paydate"]') == day_label(day)
     for r in rows:
         assert r['date'] == f'{day.month}/{day.day} ({WEEK[day.weekday()]})', r
-        assert r['event'] == '' and r['pay'] == '' and r['raw'] in (None, '0'), r   # 일당 · 행사는 사장님이 넣는다
+        assert r['event'] == '' and r['pay'] == '' and r['raw'] in (None, '0'), r   # 일당은 사장님이 넣는다 · 행사는 장소가 없어 빈칸
     assert (rows[0]['tel'], rows[0]['acct']) == ('010-0000-0002', '가짜은행 111-0001')   # 전화는 최근 것, 빈 계좌는 건너뛰고 옛것
     assert [(r['tel'], r['acct']) for r in rows[1:]] == [('', ''), ('', '')]           # 대조 — 지난 지급내역서에 없는 이름
     doc = wait_db(test_db.collection('docs').document(pay_id), lambda s: s.exists and '가짜삼' in s.get('html')).to_dict()
     assert doc['kind'] == 'staff-pay' and doc['count'] == '3명' and '가짜사' not in doc['html']
     for secret in ('가짜일', '가짜이', '가짜삼', '010-0000'):                  # 주소에 이름 · 전화 없음
         assert not any(secret in u or quote(secret) in u for u in urls), (secret, urls)
+
+
+def test_daily_to_staff_pay_places(pc, repo_url, custom_token, test_db, made):
+    """일정표 → 알바비 행사 칸 (사장님 2026-12-11): 행사 칸 = 그 사람이 담당한 일정표 줄의 장소 글자만.
+    두 줄 이상이면 나온 차례대로 ' / ' 로 잇고, 같은 장소는 한 번만 · 빈 장소는 건너뜀 · 취소 줄은 사람도 장소도 뺀다. 일당은 그대로 빈칸."""
+    daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
+    pc.click('#btn-edit')
+    for _ in range(4):
+        pc.click('tr.addrow button')
+    pc.evaluate("""() => {
+        const v = [{ staff: '가짜일 · 가짜이', place: '가장소', work: '가짜 시제' }, { staff: '가짜일', place: '나장소', work: '가짜 제사' },
+                   { staff: '가짜삼', place: '다장소', work: '가짜 평토상' }, { staff: '가짜일', place: '가장소', work: '가짜 제사' },
+                   { staff: '가짜이', work: '가짜 시제' }];
+        document.querySelectorAll('tr.item').forEach((tr, i) => { for (const [f, t] of Object.entries(v[i])) tr.querySelector(`[data-f="${f}"]`).textContent = t; });
+        document.querySelector('tr.item [data-f="work"]').dispatchEvent(new Event('input', { bubbles: true }));
+    }""")
+    mark(pc, 3, '취소')                                                       # 취소 줄 — 가짜삼 · 다장소 둘 다 빠진다
+    pc.click('#btn-edit')
+    answer_next(pc)
+    pc.click('#doc-make-staff-pay')
+    pc.wait_for_url(PAY_DONE, timeout=20_000)
+    wait_view(pc, 'doc')
+    opened_doc_id(pc, made)
+    day = datetime.date.today() + datetime.timedelta(days=1)                  # 새 일정표는 내일 날짜
+    rows = pc.eval_on_selector_all('tr.item', PAY_ROWS)
+    assert [r['name'] for r in rows] == ['가짜일', '가짜이'], rows
+    assert [r['event'] for r in rows] == ['가장소 / 나장소', '가장소'], rows
+    for r in rows:
+        assert r['date'] == f'{day.month}/{day.day} ({WEEK[day.weekday()]})', r
+        assert r['pay'] == '' and r['raw'] in (None, '0'), r                   # 일당은 사장님이 넣는다
