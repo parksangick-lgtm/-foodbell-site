@@ -174,9 +174,10 @@ def mcp_row(lines):
 
 
 def plugin_blocks(out):
-    """'claude plugin list' → [(이름, Status 글, Error 글)]. 플러그인마다 '❯ 이름' 아래 칸을 읽는다(Status 가 빠진 칸이 있어도 줄이 밀리지 않게)."""
+    """'claude plugin list' → [(이름, Status 글, Error 글)]. 플러그인마다 '❯ 이름' 아래 칸을 읽는다(Status 가 빠진 칸이 있어도 줄이 밀리지 않게).
+    줄 앞 기호는 부른 창에 따라 다르다 — Git Bash 에서는 '❯', 파워셸에서는 '>' (2026-12-13 사무실, 기록장 #203)."""
     found = []
-    for b in out.split('❯ ')[1:]:
+    for b in re.split(r'^[ \t]*(?:❯|>) ', out, flags=re.M)[1:]:
         status, error = (re.search(rf'{k}: (.+)', b) for k in ('Status', 'Error'))
         found.append((b.split()[0], status.group(1).strip() if status else '', error.group(1).strip() if error else ''))
     return found
@@ -221,6 +222,10 @@ def claude_tools():
     off_list = [n for n, s, _ in plugins if 'enabled' in s and not n.endswith('@builtin') and n.split('@')[0] not in ptext]
     # 이상이면 그 오류 글과 잰 폴더를 붙인다 — 같은 설치가 여는 폴더 · 대화를 연 직후냐에 따라 달라졌다 (기록장 #175)
     why = '; '.join(f'{n}({e or "오류 글 없음"})' for n, e in failed)
+    seen = out.count('Status:')   # 읽은 수와 따로 센 수 — 기호가 또 바뀌면 '0개 정상' 대신 '문제' 로 (기록장 #203)
+    if seen != len(plugins):
+        row('클로드', '플러그인', '문제', f'목록을 못 읽음 — Status 줄 {seen}개인데 읽은 플러그인 {len(plugins)}개 (claude plugin list 모양이 바뀐 듯)')
+        return
     row('클로드', '플러그인', '문제' if failed else '정상',
         f'켜짐 {sum("enabled" in s or "loaded" in s for s in states)} · 꺼짐 {sum("disabled" in s for s in states)}'
         + (f' · 이상: {why} · 잰 폴더 {os.getcwd()}' if failed else ''))

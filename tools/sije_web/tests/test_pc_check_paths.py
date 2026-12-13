@@ -181,6 +181,23 @@ def test_plugin_blocks_keep_error_text():
     assert got[2] == ('park-skills@synced', 'loaded', '')
 
 
+# 기록장 #203 (2026-12-13 사무실): 파워셸에서 부르면 같은 판(2.1.346)이 '❯' 대신 '>' · '√' · '×' 로 찍는다 — 옛 코드는 0개를 '정상' 으로 냈다
+PLUGINS_PS = ('Installed plugins:\n\n'
+              '  > blender-skills@blender-skills\n    Version: 1.0.0\n    Scope: user\n    Status: √ enabled\n\n'
+              '  > cli-anything@cli-anything\n    Version: 0.1.0\n    Scope: user\n    Status: × disabled\n')
+
+
+def test_plugin_blocks_read_powershell_marker():
+    got = pc.plugin_blocks(PLUGINS_PS)
+    assert got == [('blender-skills@blender-skills', '√ enabled', ''), ('cli-anything@cli-anything', '× disabled', '')]
+    assert len(got) == PLUGINS_PS.count('Status:') == PLUGINS.count('Status:') - 1   # 읽은 수 = 따로 센 수 (점검의 '못 읽음' 기준)
+
+
+def test_plugin_blocks_ignore_arrow_inside_text():   # 대조 — 줄 가운데의 '>' 는 새 플러그인이 아니다
+    got = pc.plugin_blocks(PLUGINS_PS.replace('Scope: user', 'Scope: a > b', 1))
+    assert [n for n, _, _ in got] == ['blender-skills@blender-skills', 'cli-anything@cli-anything']
+
+
 # 기록장 #175 (2.1.337 부터): 믿는 폴더가 아니면 로컬 MCP 를 'Not checked' 로 — 대화에서는 다 쓰이고 있었다.
 MCP_NOW = MCP_LINES[:3] + [
     'playwright: npx @playwright/mcp@latest - Not checked (folder not trusted; run claude here)',
