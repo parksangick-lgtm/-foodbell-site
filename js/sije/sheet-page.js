@@ -1,12 +1,12 @@
 // 시제행사 내역서 화면 (sije-sheet.html?id=…) — PC 편집 · 휴대폰 빠른 고치기 · 인쇄 · 그림 붙이기
 // 저장 버튼 없음: 칸을 떠나면 그 칸만 저장된다. 인터넷이 끊겨도 기기에 들고 있다가 연결되면 올라간다.
 // 판 번호(?v=) — model.js · store.js 는 부르는 곳 모두 같은 주소여야 한 번만 실린다(시험 doc-page-imports.test.mjs). 고치면 부르는 곳 전부 올린다
-import { itemsBySide, newViewKey, viewLinkText } from './model.js?v=2';
-import { NOTES_KEY, putBundle, eventToStatement, eventToQuote, eventToWorksheet } from '../docs/handoff.js?v=9';   // 새 export — 옛 사본이 오면 화면이 멈춘다 (기록장 #78)
-import { renderSheet, fitToA4 } from './sheet-render.js?v=7';   // sije-print.html 과 같은 번호
+import { itemsBySide, newViewKey, viewLinkText } from './model.js?v=3';
+import { NOTES_KEY, putBundle, eventToStatement, eventToQuote, eventToWorksheet } from '../docs/handoff.js?v=10';   // 새 export — 옛 사본이 오면 화면이 멈춘다 (기록장 #78)
+import { renderSheet, fitToA4 } from './sheet-render.js?v=8';   // sije-print.html 과 같은 번호
 import {
-  initStore, onUser, signIn, signInForTest, watchEvent, updateField, ensureViewKey, addImage, watchImages, atMost,
-} from './store.js?v=8';
+  initStore, onUser, signIn, signInForTest, watchEvent, updateField, ensureViewKey, addImage, watchImages, atMost, watchNet,
+} from './store.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id');
@@ -37,18 +37,12 @@ function show(which) {
   for (const s of ['loading', 'login', 'message', 'doc']) $(s).hidden = s !== which;
 }
 
-// 끊김 = navigator.onLine 이 끊김이라고 하거나, 저장소가 기기 저장본만 보여 주는 상태가 2초 넘게 이어질 때
-// (신호가 약한 산속이나 끊긴 채 연 화면은 navigator.onLine 이 '연결됨'으로 나오기도 한다)
-let cacheOnlySince = null;
+// 끊김 판단은 store.js 의 watchNet (목록 · 서류 화면과 같은 판단)
+const { offline, track: trackCache } = watchNet(saveState);
 function saveState() {
-  const off = !navigator.onLine || (cacheOnlySince && Date.now() - cacheOnlySince > 2000);
+  const off = offline();
   $('save-state').textContent = off ? '연결 안 됨 — 연결되면 올라갑니다' : pending ? '저장 중…' : '저장됨';
   $('save-state').classList.toggle('off', Boolean(off));
-}
-function trackCache(fromCache) {
-  cacheOnlySince = fromCache ? (cacheOnlySince ?? Date.now()) : null;
-  saveState();
-  if (fromCache) setTimeout(saveState, 2100);
 }
 
 let saving = null;   // 마지막으로 보낸 저장 — '거래명세서 만들기' 가 다른 화면으로 넘어가기 전에 기다린다
@@ -142,8 +136,6 @@ async function shrink(file) {
 document.addEventListener('focusout', () => setTimeout(() => {
   if (deferred && !editing()) { deferred = false; paint(); }
 }, 0));
-addEventListener('online', saveState);
-addEventListener('offline', saveState);
 // 칸에 쓰다가 화면을 끄거나 다른 앱으로 가면 그 칸을 떠난 것으로 쳐서 저장한다 (안 하면 쓴 글이 사라질 수 있다)
 const flush = () => {
   const a = document.activeElement;

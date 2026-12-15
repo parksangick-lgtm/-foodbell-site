@@ -1,10 +1,10 @@
 // 시제행사 목록 화면 (sije-list.html) — 로그인 · 상태 버튼 · 검색 · 새 행사
-import { formatDateText } from './model.js?v=2';   // model.js · store.js 는 부르는 곳 모두 같은 주소(판 번호) — 고치면 전부 올린다
+import { formatDateText } from './model.js?v=3';   // model.js · store.js 는 부르는 곳 모두 같은 주소(판 번호) — 고치면 전부 올린다
 import { splitRows, matchRow, todayISO, sortTemplates } from './list-model.js?v=2';   // 새 export 를 더하면 판 번호를 올린다 (약한 신호에 옛 사본이 섞이지 않게)
-import { takeBundle, pickTemplate, NOTES_KEY } from '../docs/handoff.js';
+import { takeBundle, pickTemplate, NOTES_KEY } from '../docs/handoff.js?v=10';
 import {
-  initStore, onUser, signIn, signInForTest, signOutUser, watchEvents, listTemplates, createFromTemplate,
-} from './store.js?v=8';
+  initStore, onUser, signIn, signInForTest, signOutUser, watchEvents, listTemplates, createFromTemplate, watchNet,
+} from './store.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 let filter = '확정';
@@ -124,20 +124,9 @@ async function receive(bundle) {
 }
 $('tpl-cancel').addEventListener('click', () => $('tpl-dialog').close());
 
-// 인터넷이 끊기면 알린다 (목록은 기기에 저장해 둔 것을 보여 준다).
-// 신호가 약한 산속이나 끊긴 채 연 화면은 navigator.onLine 이 '연결됨'으로 나오기도 해서,
-// 저장소가 서버에 못 붙고 기기 저장본만 보여 주는 상태가 2초 넘게 이어져도 '연결 안 됨'으로 본다.
-let cacheOnlySince = null;
-const netState = () => {
-  $('net-state').hidden = navigator.onLine && !(cacheOnlySince && Date.now() - cacheOnlySince > 2000);
-};
-const trackCache = (fromCache) => {
-  cacheOnlySince = fromCache ? (cacheOnlySince ?? Date.now()) : null;
-  netState();
-  if (fromCache) setTimeout(netState, 2100);
-};
-addEventListener('online', netState);
-addEventListener('offline', netState);
+// 인터넷이 끊기면 알린다 (목록은 기기에 저장해 둔 것을 보여 준다). 판단은 store.js 의 watchNet.
+const netState = () => { $('net-state').hidden = !offline(); };
+const { offline, track: trackCache } = watchNet(netState);
 netState();
 
 show('loading');

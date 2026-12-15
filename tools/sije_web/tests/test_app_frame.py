@@ -8,7 +8,6 @@ import pytest
 from conftest import ROOT
 
 OWNER = 'app-owner@example.com'
-VIEWER = 'app-viewer@example.com'   # 보기 명단(직원) — 일일 일정표만
 
 NAMES = ['일정', '손님께 보낼 서류', '우리 서류', '알바비']
 SEND_DOCS = [('시제견적서', 'sije-quote.html'), ('행사견적서', 'event-quote.html'), ('거래명세서', 'statement.html')]
@@ -172,18 +171,7 @@ def test_app_mark_in_session(opened, repo_url):
     assert pg.evaluate("sessionStorage.getItem('foodbell-app')") == '1'
 
 
-# ---------- 직원(viewer) · 로그인 안 함 ----------
-
-def test_viewer_goes_to_daily_schedule(opened, repo_url, custom_token):
-    pg = opened()
-    pg.route(STUBBED, _stub_back)   # 일정표 가짜에 진짜 '‹ 푸드벨' 단추 스크립트를 싣는다
-    open_app(pg, repo_url, f'?testToken={custom_token(VIEWER, False, viewer=True)}')
-    pg.wait_for_url('**/daily-schedule.html', timeout=20_000)
-    pg.wait_for_load_state('load')
-    # 보기 전용은 일정 하나뿐 — 앱 표시를 지우고 넘어가서, 누르면 다시 일정표로 튕기는 '‹ 푸드벨' 이 안 뜬다
-    assert pg.evaluate("sessionStorage.getItem('foodbell-app')") is None
-    assert pg.locator('#app-back').count() == 0
-
+# ---------- 로그인 안 함 ----------
 
 def test_no_login_with_staff_key_goes_to_today(opened, repo_url):
     pg = opened(today_key='app-test-key-1234')

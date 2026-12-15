@@ -5,7 +5,6 @@ export const STAFF_NOTE = "전화 · 지도는 홈 화면의 '푸드벨 일정' 
 // 확인은 직원 화면의 이름 단추로 — 밤 8시 알림이 그 기록만 센다. 좋아요만 누른 직원이 '안 본 사람'으로 나갔다 (2026-11-24 카운슬 1번). 이모지는 안 쓴다
 export const STAFF_LIKE = "확인은 '푸드벨 일정'에서 본인 이름을 눌러 주세요 · 고친 내용은 그 화면이 최신입니다";
 export const SHOT_W = 540;   // 카드 묶음 폭(CSS px) — 휴대폰 폭, 2배로 찍어 사진은 1080px
-export const SHOT_H = 960;   // 한 장 = 휴대폰 화면 비율 9:16
 
 const clean = (s) => (s == null ? '' : String(s)).trim();
 const join = (parts, sep) => parts.map(clean).filter(Boolean).join(sep);

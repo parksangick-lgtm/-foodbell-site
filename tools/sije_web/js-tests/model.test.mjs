@@ -2,12 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  STATUSES, formatDateText, titleLine, itemKey, itemsBySide, newEventFromTemplate, newViewKey, viewLinkText,
+  formatDateText, itemsBySide, newEventFromTemplate, newViewKey, viewLinkText,
 } from '../../../js/sije/model.js';
-
-test('상태 글자는 세 가지', () => {
-  assert.deepEqual(STATUSES, ['확정', '미확정', '주문없음']);
-});
 
 test('날짜 글자에 요일과 시간이 붙는다', () => {
   assert.equal(formatDateText('2026-11-13', '10시'), '2026년 11월 13일 (금) 10시');
@@ -15,21 +11,6 @@ test('날짜 글자에 요일과 시간이 붙는다', () => {
 
 test('시간이 없으면 요일까지만', () => {
   assert.equal(formatDateText('2026-03-01', ''), '2026년 3월 1일 (일)');
-});
-
-test('맨 위 줄 = 주소 + 날짜 글자', () => {
-  assert.equal(titleLine({ titlePlace: '가짜동 1-1', date: '2026-11-13', time: '10시' }),
-    '가짜동 1-1 2026년 11월 13일 (금) 10시');
-});
-
-test('맨 위 줄은 앞뒤 공백을 정리한다', () => {
-  assert.equal(titleLine({ titlePlace: '  가짜동 1-1 ', date: '2026-03-01', time: '' }),
-    '가짜동 1-1 2026년 3월 1일 (일)');
-});
-
-test('품목 줄 이름은 쪽 + 두 자리 번호', () => {
-  assert.equal(itemKey('L', 3), 'L03');
-  assert.equal(itemKey('R', 12), 'R12');
 });
 
 test('품목은 왼쪽 · 오른쪽으로 나뉘고 줄 이름 순서', () => {

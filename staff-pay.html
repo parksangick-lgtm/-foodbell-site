@@ -38,8 +38,6 @@
 
   --w-normal:500; --w-medium:600; --w-bold:700;
 }
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
 body{
   margin:0;
   background:var(--cream); color:var(--ink);
@@ -74,16 +72,12 @@ body:not(.editing) .pay-date:has([data-k="paydate"]:empty){display:none}
 .doc-meta{display:flex; align-items:flex-start; gap:18px}
 .doc-title{font-family:var(--serif); font-weight:var(--w-bold); font-size:24px; letter-spacing:.3em; color:var(--ink); margin:0 0 10px; text-indent:.3em}
 .meta-list{display:grid; grid-template-columns:auto auto; gap:3px 12px; font-size:14.5px; line-height:1.6; margin:0}
-.meta-list dt{color:var(--ink-mute); font-weight:var(--w-medium); letter-spacing:.04em}
-.meta-list dd{margin:0; font-variant-numeric:tabular-nums; color:var(--ink)}
 .seal{flex:none; width:64px; height:64px; transform:rotate(-4deg)}
 .rule-double{border:0; height:4px; border-top:2px solid var(--seal); border-bottom:1px solid var(--line-strong); margin:22px 0 30px}
 
 /* ---------- 섹션 제목 ---------- */
 .sec-head{display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; margin:0 0 14px}
-.sec-head h2{font-family:var(--serif); font-weight:var(--w-bold); font-size:19px; color:var(--ink); margin:0; letter-spacing:.02em; white-space:nowrap}
 .sec-head .hanja{font-size:14px; font-weight:var(--w-medium); color:var(--gold-deep); letter-spacing:.14em; font-family:var(--serif); white-space:nowrap}
-.sec-head::after{content:""; flex:1; height:2px; background:linear-gradient(90deg, var(--gold) 0 40px, var(--line-strong) 40px)}
 section + section{margin-top:34px}
 
 /* ---------- 공급받는 자 / 공급자 ---------- */
@@ -120,13 +114,11 @@ table.stmt td.n{text-align:right; font-variant-numeric:tabular-nums; white-space
 table.stmt td.c{text-align:center}
 table.stmt td.item-name{font-weight:var(--w-medium)}
 tr.addrow td{padding:6px 8px; background:rgba(176,141,87,.06)}
-tr.addrow .btn-mini{width:100%}
 
 /* ---------- 합계 ---------- */
 .totals{display:flex; margin-top:22px}
 .sum{min-width:300px; width:min(380px, 100%); margin-left:auto}
 .sum-row{display:flex; justify-content:space-between; gap:16px; padding:8px 0; font-size:15.5px; font-weight:var(--w-medium); color:var(--ink-soft); border-bottom:1px solid var(--line)}
-.sum-row .v{font-variant-numeric:tabular-nums; color:var(--ink)}
 .sum-total{
   display:flex; justify-content:space-between; align-items:baseline; gap:16px;
   margin-top:12px; padding:13px 16px; background:var(--seal); color:var(--paper);
@@ -134,12 +126,7 @@ tr.addrow .btn-mini{width:100%}
 .sum-total .lab{font-family:var(--serif); font-weight:var(--w-bold); font-size:16px; letter-spacing:.16em}
 .sum-total .val{font-family:var(--serif); font-weight:var(--w-bold); font-size:25px; font-variant-numeric:tabular-nums}
 /* 큰 금액: 이름(합계금액)은 쪼개지 않고, 금액·원은 한 덩어리 — 자리가 모자라면 금액이 다음 줄 오른쪽으로 내려간다 */
-.sum-total{flex-wrap:wrap; row-gap:2px}
-.sum-total .lab{white-space:nowrap}
-.sum-total .val{margin-left:auto; white-space:nowrap}
-@media (max-width:420px){ .sum-total{padding-left:13px; padding-right:13px} .sum-total .lab{letter-spacing:.1em} .sum-total .val{font-size:23px} }
-.sum-total .val em{font-style:normal; font-size:16px; font-weight:var(--w-medium); margin-left:3px}
-.sum-total .val:has([data-k="total"]:empty) em{display:none}
+@media (max-width:420px){ .sum-total{padding-left:13px; padding-right:13px} .sum-total .val{font-size:23px} }
 .sum-hangul{margin:9px 0 0; font-family:var(--serif); font-size:15.5px; font-weight:var(--w-bold); color:var(--ink); text-align:right}
 .sum-note{margin:4px 0 0; font-size:14px; font-weight:var(--w-medium); color:var(--ink-mute); text-align:right}
 
@@ -148,13 +135,10 @@ tr.addrow .btn-mini{width:100%}
 .receiver .line{display:inline-block; width:150px; border-bottom:1px solid var(--ink-soft)}
 
 /* ---------- 편집 표시 ---------- */
-[data-edit]{outline:none}
 body.editing [data-edit]{background:rgba(176,141,87,.16); box-shadow:inset 0 -1px 0 0 var(--gold-deep); cursor:text}
-body.editing [data-edit]:focus{box-shadow:inset 0 -2px 0 0 var(--seal)}
 body.editing [data-edit]:empty{display:inline-block; min-width:2.6em}
 body.editing td[data-edit]:empty::after,
 body.editing span[data-edit]:empty::after{content:"입력"; color:var(--ink-mute); font-size:.85em; font-weight:var(--w-normal)}
-:focus-visible{outline:2px solid var(--seal); outline-offset:2px}
 
 .rowctl{display:inline-flex; margin-left:6px; vertical-align:middle}
 .btn-mini{
@@ -163,62 +147,21 @@ body.editing span[data-edit]:empty::after{content:"입력"; color:var(--ink-mute
   border-radius:3px; padding:6px 8px; white-space:nowrap;
 }
 .btn-mini:hover{border-color:var(--seal); color:var(--seal); background:#fff}
-.btn-del{color:var(--seal-dark); border-color:rgba(110,30,43,.35)}
-.btn-del:hover{background:var(--seal); color:var(--paper); border-color:var(--seal)}
 body:not(.editing) .rowctl,
 body:not(.editing) tr.addrow{display:none !important}
 
 /* ---------- 도구막대 ---------- */
-.toolbar{
-  position:fixed; top:14px; right:14px; z-index:40; display:flex; gap:4px;
-  background:var(--paper); border:1px solid var(--line-strong); padding:6px;
-  box-shadow:0 6px 20px -10px rgba(20,12,6,.4);
-}
 .toolbar button{
   font-family:var(--sans); font-size:13.5px; font-weight:var(--w-medium); color:var(--ink-soft);
   background:transparent; border:1px solid transparent; padding:6px 11px; cursor:pointer;
 }
-.toolbar button:hover{background:var(--band2); color:var(--ink)}
-.toolbar button[aria-pressed="true"]{background:var(--seal); color:var(--paper)}
-.toolbar button.primary{background:var(--seal); color:var(--paper); border-color:var(--seal); font-weight:var(--w-bold)}
-.toolbar button.primary:hover{background:var(--seal-dark); color:var(--paper)}
-.toolbar button[disabled]{opacity:.55; cursor:default}
-
-.toast{
-  position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
-  z-index:60; max-width:88vw;
-  background:var(--ink); color:var(--paper); font-size:14px; line-height:1.5;
-  padding:11px 16px; border-radius:8px; box-shadow:0 10px 30px -8px rgba(0,0,0,.4);
-}
-@media (max-width:699px){ .toast{bottom:calc(120px + env(safe-area-inset-bottom))} }
-.hint{
-  max-width:880px; margin:0 auto 14px; font-size:14px; font-weight:var(--w-medium); color:var(--ink-soft);
-  line-height:1.6; padding-right:200px;
-}
-.hint b{font-family:var(--serif); color:var(--seal); font-weight:var(--w-bold); letter-spacing:.04em; margin-right:5px}
-@media (max-width:700px){ .hint{padding-right:0} }
-/* PC: 오른쪽 위 도구막대(약 470px)가 안내문 첫 줄 끝을 덮었다 → 안내문을 막대 아래에서 시작한다 */
-@media (min-width:701px){ .hint{padding-right:0; padding-top:30px} }
 
 /* ---------- 휴대폰: 도구 버튼은 화면 아래 고정, 편집 칸은 손가락 크기 ----------
    사장님이 쓰는 화면이라 아래 전화·문자 막대 대신 도구 버튼을 둔다 (2026-10-01 사용자 결정).
    위에 고정하면 안내문 첫 줄을 가리고, 좁은 칸에서 버튼 글자가 쪼개졌다. */
 @media (max-width:699px){
   body{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
-  .toolbar{
-    top:auto; right:0; bottom:0; left:0;
-    display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;
-    padding:8px 8px calc(8px + env(safe-area-inset-bottom));
-    border:0; border-top:1px solid var(--line-strong);
-    box-shadow:0 -6px 20px -12px rgba(20,12,6,.45);
-  }
-  .toolbar button{min-height:44px; font-size:14px; line-height:1.25; word-break:keep-all; padding:6px 4px; border:1px solid var(--line-strong)}
-  body.editing [data-edit]{min-height:44px}
-  body.editing span[data-edit], body.editing .meta-list dd{display:inline-flex; align-items:center; min-width:44px}
-  .btn-mini{min-height:44px; min-width:44px}
   .doc-meta{gap:10px}
-  .meta-list{column-gap:8px}
-  .meta-list dt, .meta-list dd{white-space:nowrap}
 }
 @media (max-width:359px){ .seal{width:48px; height:48px} }   /* 아주 좁은 폰: 문서번호 자리를 만든다 */
 
@@ -241,23 +184,17 @@ body:not(.editing) tr.addrow{display:none !important}
   .receiver .line{width:120px}
 }
 
-@media (prefers-reduced-motion:reduce){ *{transition:none !important; animation:none !important} }
-
 /* ---------- 인쇄 (A4 한 장) ---------- */
 @media print{
-  @page{ size:A4; margin:13mm; }
   body{padding:0; background:var(--paper); font-size:11.5pt; line-height:1.5; -webkit-print-color-adjust:exact; print-color-adjust:exact}
   .sheet{max-width:none; border:0; border-top:2.5pt solid var(--seal); box-shadow:none; padding:0; padding-top:5mm}
   .toolbar,.hint,.toast,.rowctl,tr.addrow{display:none !important}
-  body.editing [data-edit]{background:transparent; box-shadow:none}
   body.editing td[data-edit]:empty::after, body.editing span[data-edit]:empty::after{content:none}
   .rule-double{margin:12px 0 16px}
   section + section{margin-top:20px}
   .sec-head{margin-bottom:8px}
   .prow dt,.prow dd{padding-top:4px; padding-bottom:4px; min-height:0}
-  .brand-tel{min-height:0}
   table.stmt thead th,table.stmt td{padding-top:6px; padding-bottom:6px}
-  tr{break-inside:avoid}
   .totals{margin-top:12px}
   .sum-row{padding:5px 0}
   .sum-total{margin-top:8px; padding:9px 16px}
@@ -308,15 +245,12 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
   body.editing .memo [data-ph]:empty::after{content:none}
 }
 
-/* ---------- 직원 사진 = 휴대폰 카드 묶음, 9:16 장마다 (일일 일정표와 같은 모양 — 사장님 2026-10-26) ----------
-   휴대폰 폭 그대로 찍은 한 장은 카톡에서 길쭉했다. 화면 밖(.shot-cards, 540px)에 카드를 새로 그려 html2canvas 로 2배(1080px)로 찍는다.
-   장마다 다른 장의 카드 · 첫 장(제목 · 메모) · 마지막 장(합계)에만 있는 부분은 data-shot-hide 로 잠깐 숨긴다 */
+/* ---------- 직원 사진 = 휴대폰 카드 묶음, 세로로 긴 한 장 (일일 일정표와 같은 모양 — 사장님 2026-10-26) ----------
+   휴대폰 폭 그대로 찍은 한 장은 카톡에서 길쭉했다. 화면 밖(.shot-cards, 540px)에 카드를 새로 그려 html2canvas 로 2배(1080px)로 찍는다 */
 .shot-cards{position:absolute; left:-9999px; top:0; width:540px; padding:16px; background:var(--cream); color:var(--ink);
   font-family:var(--sans); font-weight:var(--w-normal); font-size:17px; line-height:1.6}
-.shot-cards [data-shot-hide]{display:none !important}
 .shot-cards .shot-title{margin:0 0 2px; font-size:14px; font-weight:var(--w-medium); color:var(--ink-mute); letter-spacing:.04em}
 .shot-cards .shot-day{margin:0; font-family:var(--serif); font-weight:var(--w-bold); font-size:22px; line-height:1.4}
-.shot-cards .shot-day .pageno{font-family:var(--sans); font-size:14px; font-weight:var(--w-medium); color:var(--ink-mute); margin-left:8px}
 .shot-cards .shot-memo{margin:8px 0 0; padding:8px 12px; background:var(--band); border-left:3px solid var(--seal); font-size:15px; overflow-wrap:anywhere}
 .shot-cards article.card{background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:12px}
 .shot-cards .card .head{margin:0; font-weight:var(--w-bold); overflow-wrap:anywhere}
@@ -327,7 +261,7 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
 .shot-cards .shot-foot p{margin:0; font-weight:var(--w-bold); font-size:19px}
 .shot-cards .shot-foot .note{margin-top:4px; font-weight:var(--w-normal); font-size:14px}
 </style>
-<link rel="stylesheet" href="css/docs.css?v=4">
+<link rel="stylesheet" href="css/docs.css?v=7">
 </head>
 <body>
 <p class="hint"><b>안내</b><strong>편집</strong>을 누르고 줄마다 행사 날짜·행사·이름·전화번호·일당·은행·계좌·메모를 채우면 인원과 총 지급액이 자동으로 계산됩니다. <strong>직원에게 보내기</strong>를 누르면 사진으로 사무실 직원에게 보낼 수 있고, <strong>파일로 저장</strong>하면 작성일자로 이름이 붙습니다(예: 알바비지급내역서_2026-10-03.png). 사진에는 모든 사람의 전화번호·계좌가 담기니 받는 사람을 꼭 확인하세요. 고치는 대로 저절로 저장되고, 휴대폰·PC 어디서 열어도 같은 지급내역서가 보입니다. 새 내역은 <strong>목록</strong>에서 <strong>새 지급내역서</strong>를 누르세요.</p>
@@ -413,6 +347,7 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
 
 </article>
 
+<script src="js/docs/doc-tools.js?v=2"></script>
 <script>
 /* 알바비 지급내역서 — 거래명세서(statement.html)의 편집·저장·보내기 틀을 그대로 쓴다.
    다른 점: 한 줄 = 알바 한 명 = 그 사람이 맡은 행사 한 건 / 일당만 더한다(공제 없음, 모두 계좌이체)
@@ -420,21 +355,12 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
 (function () {
   "use strict";
   var NAME = "알바비지급내역서";
-  function fmt(n) { return (n || 0).toLocaleString("ko-KR"); }
-  function money(n) { return n ? fmt(n) : ""; }
-  function raw(el) { return el ? (parseInt(el.getAttribute("data-raw"), 10) || 0) : 0; }
-  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
-  function pad2(n) { return (n < 10 ? "0" : "") + n; }
-  function fmtDateKR(d) { return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일"; }
+  var T = window.DocTools;   /* 서류마다 같은 도우미 · 단추 잇기 (js/docs/doc-tools.js) */
+  var fmt = T.fmt, money = T.money, raw = T.raw, each = T.each, pad2 = T.pad2, fmtDateKR = T.fmtDateKR,
+      el = T.el, setCE = T.setCE, save = T.save, toast = T.toast;
 
   var sheet = document.querySelector(".sheet");
   var body  = document.body;
-  var el = function (tag, cls, txt) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (txt != null) e.textContent = txt;
-    return e;
-  };
   function setText(k, v) { var e = sheet.querySelector('[data-k="' + k + '"]'); if (e) e.textContent = v; }
   function getText(k) { var e = sheet.querySelector('[data-k="' + k + '"]'); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; }
   function field(tr, f) { var e = tr.querySelector('[data-f="' + f + '"]'); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; }
@@ -491,8 +417,6 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
     each(c.querySelectorAll("[contenteditable]"), function (n) { n.removeAttribute("contenteditable"); });
     return c.innerHTML;
   }
-  /* 저장은 공통 부품(js/docs/doc-page.js)이 웹 저장소로 한다 — 이 화면은 "바뀌었다"고만 알린다 */
-  function save() { var D = window.FoodbellDoc; if (D && D.onSave) D.onSave(); }
   /* 처음 여는 화면일 때만: 문서번호 · 작성일자 · 지급일을 오늘로 */
   function fillFreshDefaults() {
     var d = new Date();
@@ -532,55 +456,6 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
   function removeControls() {
     each(sheet.querySelectorAll(".rowctl, tr.addrow"), function (n) { n.remove(); });
   }
-  function setCE(on) {
-    each(sheet.querySelectorAll("[data-edit]"), function (e) { e.contentEditable = on ? "true" : "false"; });
-  }
-
-  var btnEdit = document.getElementById("btn-edit");
-  function setEditing(on) {
-    body.classList.toggle("editing", on);
-    btnEdit.setAttribute("aria-pressed", String(on));
-    btnEdit.textContent = on ? "편집 완료" : "편집";
-    if (on) { addControls(); setCE(true); }
-    else    { removeControls(); setCE(false); save(); }
-  }
-
-  /* ---------- 입력 처리 (새로 추가한 줄까지) ---------- */
-  sheet.addEventListener("focusin", function (e) {
-    var t = e.target.closest && e.target.closest('[data-edit][data-t="num"]');
-    if (!t) return;
-    var r = t.getAttribute("data-raw");
-    t.textContent = (r && r !== "0") ? r : "";
-  });
-  sheet.addEventListener("input", function (e) {
-    var t = e.target.closest && e.target.closest("[data-edit]");
-    if (!t) return;
-    if (t.getAttribute("data-t") === "num") {
-      // '15만' · '1만5천' · '150,000' 을 일정표의 단가처럼 숫자로 읽는다(js/docs/amount.js) — 사장님 2026-10-30. 못 읽으면 전처럼 숫자만
-      var n = window.readNumber ? window.readNumber(t.textContent) : null;
-      if (n == null) n = parseInt(t.textContent.replace(/[^0-9]/g, ""), 10) || 0;
-      n = Math.round(n);
-      t.setAttribute("data-raw", String(n));
-    }
-    recalc();
-    save();
-  });
-  sheet.addEventListener("focusout", function (e) {
-    var t = e.target.closest && e.target.closest('[data-edit]');
-    if (!t) return;
-    if (t.getAttribute("data-t") !== "num") {
-      // 글자를 다 지운 칸에는 브라우저가 <br> 을 남긴다 — 그러면 :empty 가 안 맞아 지급일 · 전달 메모 · 계좌 줄이 빈 채로 보인다 (일일 일정표와 같이)
-      if (!t.textContent.trim() && t.innerHTML) { t.textContent = ""; save(); }
-      return;
-    }
-    t.textContent = money(raw(t));
-    save();
-  });
-  sheet.addEventListener("keydown", function (e) {
-    if (e.key !== "Enter") return;
-    var t = e.target.closest && e.target.closest("[data-edit]");
-    if (t) { e.preventDefault(); t.blur(); }
-  });
   sheet.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button.btn-mini");
     if (!b) return;
@@ -597,48 +472,15 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
     recalc(); save();
   });
 
-  /* ---------- 공용: 토스트 / 복사 / 다운로드 ---------- */
-  var toastEl = document.getElementById("toast"), toastT;
-  function toast(msg, ms) {
-    toastEl.textContent = msg; toastEl.hidden = false;
-    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.hidden = true; }, ms || 3200);
-  }
-  /* 사진을 클립보드에 넣는다 — PC 카카오톡 대화창에서 Ctrl+V 로 바로 붙는다 */
-  function copyImage(blob) {
-    if (!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)) return Promise.resolve(false);
-    return navigator.clipboard.write([new ClipboardItem({ "image/png": blob })])
-      .then(function () { return true; }, function () { return false; });
-  }
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).catch(function () { copyFallback(text); });
-    }
-    copyFallback(text); return Promise.resolve();
-  }
-  function copyFallback(text) {
-    var ta = el("textarea"); ta.value = text;
-    ta.style.position = "fixed"; ta.style.top = "-9999px";
-    body.appendChild(ta); ta.focus(); ta.select();
-    try { document.execCommand("copy"); } catch (e) { window.prompt("아래 내용을 복사하세요", text); }
-    body.removeChild(ta);
-  }
-  function downloadBlob(blob, name) {
-    var a = el("a"); a.href = URL.createObjectURL(blob); a.download = name;
-    body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }
-
-  /* ---------- 직원 사진(PNG) = 휴대폰 카드 묶음, 9:16 장마다 나눠 여러 장 (사장님 2026-10-26 — 일일 일정표와 같은 방식) ----------
-     휴대폰 폭 그대로 찍은 한 장은 카톡에서 길쭉했다. 첫 장에만 제목 · 전달 메모, 장마다 지급일, 마지막 장에만 인원 · 총 지급액.
-     상호 · 도장 · 문서번호 · 작성일자는 넣지 않는다. 카드 하나는 두 장에 안 갈라진다(js/docs/paging.js) */
-  var SHOT_W = 540, SHOT_H = 960, CARD_GAP = 12;   // 일정표(js/docs/cards.js)와 같은 값 — 2배로 찍어 1080px, 한 장 = 9:16
+  /* ---------- 직원 사진(PNG) = 휴대폰 카드 묶음, 세로로 긴 한 장 (사장님 2026-10-26 — 일일 일정표와 같은 방식) ----------
+     휴대폰 폭 그대로 찍은 한 장은 카톡에서 길쭉했다. 9:16 장마다 나누면 둘째 장부터 안 본다(일정표, 사장님 2026-11-20) — 그래서 한 장에
+     제목 · 지급일 · 전달 메모 · 사람마다 카드 · 인원 · 총 지급액. 상호 · 도장 · 문서번호 · 작성일자는 넣지 않는다 */
+  var SHOT_W = 540;   // 폭은 일정표(js/docs/cards.js 의 SHOT_W)와 같은 값 — 2배로 찍어 1080px
   function buildCards() {
     var old = document.getElementById("shot-cards"); if (old) old.remove();
     var box = el("div", "shot-cards"); box.id = "shot-cards"; box.setAttribute("aria-hidden", "true");
     box.appendChild(el("p", "shot-title", "푸드벨 알바비 지급내역서"));
-    var day = el("p", "shot-day", getText("paydate") ? "지급일 " + getText("paydate") : "작성일자 " + getText("issue"));   // 지급일이 없는 옛 서류
-    day.appendChild(el("span", "pageno", ""));
-    box.appendChild(day);
+    box.appendChild(el("p", "shot-day", getText("paydate") ? "지급일 " + getText("paydate") : "작성일자 " + getText("issue")));   // 지급일이 없는 옛 서류
     if (getText("memo")) box.appendChild(el("p", "shot-memo", "전달 메모: " + getText("memo")));
     each(sheet.querySelectorAll("tr.item"), function (tr, i) {
       var name = field(tr, "name"), pay = raw(tr.querySelector('[data-k="pay"]'));
@@ -665,110 +507,35 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
     return html2canvas(box, { backgroundColor: "#F7F2E9", scale: 2, useCORS: true, logging: false, windowWidth: SHOT_W, width: SHOT_W })
       .then(function (canvas) { return new Promise(function (res) { canvas.toBlob(function (b) { res(b); }, "image/png"); }); });
   }
-  function renderPages() {
-    if (typeof html2canvas !== "function") return Promise.resolve([]);
+  function renderPage() {   // 사진 한 장(PNG blob) — 못 찍으면 null. 파일 이름은 공통 쪽이 fileBase() 로 붙인다
+    if (typeof html2canvas !== "function") return Promise.resolve(null);
     var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
-    return Promise.all([import("./js/docs/paging.js?v=1"), ready]).then(function (r) {
-      var box = buildCards(), out = [];
-      var cards = Array.prototype.slice.call(box.querySelectorAll("article.card"));
-      var firstOnly = Array.prototype.slice.call(box.querySelectorAll(".shot-title, .shot-memo"));
-      var foot = [box.querySelector(".shot-foot")], no = box.querySelector(".pageno");
-      function hide(list, on) { list.forEach(function (e) { e.toggleAttribute("data-shot-hide", on); }); }
-      no.textContent = "1/1";                                   // 장 번호 자리까지 재어 둔다
-      var heights = cards.map(function (c) { return c.offsetHeight + CARD_GAP; });
-      hide(cards, true);
-      var first = box.offsetHeight;                             // 첫 장: 제목 · 지급일 · 메모 · 합계 (합계 자리는 장마다 비워 둔다)
-      hide(firstOnly, true);
-      var next = box.offsetHeight;                              // 다음 장: 지급일 · 합계
-      hide(firstOnly, false); hide(cards, false);
-      var groups = r[0].pageGroups(heights, SHOT_H - first, SHOT_H - next);
-      if (!groups.length) groups = [[]];                        // 사람이 없어도 한 장 (제목 · 합계)
-      function page(g) {
-        if (g === groups.length) return out;
-        cards.forEach(function (c, i) { c.toggleAttribute("data-shot-hide", groups[g].indexOf(i) < 0); });
-        hide(firstOnly, g > 0); hide(foot, g < groups.length - 1);
-        no.textContent = groups.length > 1 ? (g + 1) + "/" + groups.length : "";
-        return shoot(box).then(function (blob) {
-          if (!blob) return [];
-          out.push({ blob: blob, name: groups.length > 1 ? fileBase() + "_" + (g + 1) + ".png" : fileBase() + ".png" });
-          return page(g + 1);
-        });
-      }
-      return Promise.resolve(page(0)).finally(function () { box.remove(); });
-    }).catch(function () { return []; });
+    return Promise.resolve(ready).then(function () {
+      var box = buildCards();                                   // 사람이 없어도 한 장 (제목 · 합계)
+      return shoot(box).finally(function () { box.remove(); });
+    }).catch(function () { return null; });
   }
 
-  /* 인쇄 · PDF: 저장 창에 뜨는 파일 이름이 문서 제목을 따르므로, 그동안만 제목을 날짜 이름으로 바꾼다 */
-  var pageTitle = document.title;
-  window.addEventListener("afterprint", function () { document.title = pageTitle; });
-  document.getElementById("btn-print").addEventListener("click", function () {
-    setEditing(false);
-    document.title = fileBase();
-    window.print();
-    setTimeout(function () { document.title = pageTitle; }, 1500);
-  });
-
-  document.getElementById("btn-copy").addEventListener("click", function () {
-    var btn = this, old = btn.textContent;
-    copyText(buildText()).then(function () {
-      btn.textContent = "복사됨"; setTimeout(function () { btn.textContent = old; }, 1400);
-    });
-  });
-
-  document.getElementById("btn-send").addEventListener("click", function () {
-    if (!recalc() && !window.confirm("일당을 아직 안 넣으셨습니다. 그래도 보낼까요?")) return;
+  /* 칸 입력 · 편집 · 인쇄(제목을 날짜 이름으로) · 복사 · 보내기 · 파일로 저장 — 공통(js/docs/doc-tools.js), 이 장만 다른 점 */
+  T.wire({
+    addControls: addControls, removeControls: removeControls, anyCell: true,
+    onInput: function () { recalc(); },
+    fileBase: fileBase, buildText: buildText,
+    title: function () { return "푸드벨 알바비 지급내역서 (" + getText("issue") + ")"; },
+    shot: renderPage,
+    empty: function () { return !recalc(); },
+    emptyAsk: "일당을",
     // 지급일을 한 번 보여 주고(보완 알바비 1), 사진에 모든 사람의 전화번호 · 계좌가 담긴다고 묻는다 (보완 알바비 2) — 확인창 하나로 (사장님 2026-11-01)
-    var payLine = getText("paydate") ? "지급일 " + getText("paydate") + " 로 보냅니다." : "지급일이 비어 있습니다.";
-    if (!window.confirm(payLine + "\n사진에 모든 사람의 전화번호·계좌가 담깁니다. 보낼까요?")) return;
-    var btn = this, old = btn.textContent;
-    btn.disabled = true; btn.textContent = "준비 중…";
-    setEditing(false);
-    var title = "푸드벨 알바비 지급내역서 (" + getText("issue") + ")";
-    var text = buildText();
-    function done() { btn.disabled = false; btn.textContent = old; }
-    function fallback() {
-      if (!pages.length) { copyText(text); toast("요약 문구를 복사했습니다. 이미지가 필요하면 ‘인쇄 · PDF’를 이용하세요."); return done(); }
-      pages.forEach(function (p) { downloadBlob(p.blob, p.name); });
-      copyImage(pages[0].blob).then(function (ok) {
-        var many = pages.length > 1 ? " (사진 " + pages.length + "장 — 첫 장만 복사됨, 모두 다운로드 폴더에)" : " (다운로드 폴더에도 " + pages[0].name + " 저장됨)";
-        if (ok) toast("알바비 지급내역서 사진을 복사했습니다. 직원과의 카톡 대화창에서 Ctrl+V 로 붙여넣으세요." + many, 8000);
-        else { copyText(text); toast("사진 " + pages.length + "장을 저장하고 요약 문구를 복사했습니다. 카톡으로 직원에게 보내세요."); }
-        done();
-      });
-    }
-    var pages = [];
-    renderPages().then(function (list) {
-      pages = list;
-      var files = pages.map(function (p) { return new File([p.blob], p.name, { type: "image/png" }); });
-      // 휴대폰: 공유창(카톡·문자)으로 사진(장마다)을 넘긴다. PC 공유 창에는 카카오톡 PC 가 안 나와서 쓰지 않는다
-      if (files.length && matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: files })) {
-        navigator.share({ files: files, title: title, text: text }).then(done, function (e) {
-          if (e && e.name === "AbortError") return done();
-          fallback();
-        });
-        return;
-      }
-      // PC: 사진을 내려받고 클립보드에도 넣어 둔다 (카톡 PC 대화창에 Ctrl+V)
-      fallback();
-    });
-  });
-
-  document.getElementById("btn-save-file").addEventListener("click", function () {
-    if (!recalc() && !window.confirm("일당을 아직 안 넣으셨습니다. 그래도 저장할까요?")) return;
-    var btn = this, old = btn.textContent;
-    btn.disabled = true; btn.textContent = "저장 중…";
-    setEditing(false);
-    renderPages().then(function (pages) {
-      btn.disabled = false; btn.textContent = old;
-      if (!pages.length) return toast("저장에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.");
-      pages.forEach(function (p) { downloadBlob(p.blob, p.name); });
-      toast(pages.length > 1 ? "사진 " + pages.length + "장으로 저장했습니다 (" + pages[0].name + " …). 다운로드 폴더에서 확인하세요."
-        : pages[0].name + " 으로 저장했습니다. (다운로드 폴더에서 확인하세요)");
-    });
-  });
-
-  btnEdit.addEventListener("click", function () {
-    setEditing(!body.classList.contains("editing"));
+    confirmSend: function () {
+      var payLine = getText("paydate") ? "지급일 " + getText("paydate") + " 로 보냅니다." : "지급일이 비어 있습니다.";
+      return window.confirm(payLine + "\n사진에 모든 사람의 전화번호·계좌가 담깁니다. 보낼까요?");
+    },
+    say: {
+      copied: function (name) { return "알바비 지급내역서 사진을 복사했습니다. 직원과의 카톡 대화창에서 Ctrl+V 로 붙여넣으세요. (다운로드 폴더에도 " + name + " 저장됨)"; },
+      notCopied: "사진 1장을 저장하고 요약 문구를 복사했습니다. 카톡으로 직원에게 보내세요.",
+      saved: function (name) { return name + " 으로 저장했습니다. (다운로드 폴더에서 확인하세요)"; }
+    },
+    doneAfterCopy: true
   });
 
   /* 웹 저장소 연결 고리 — 공통 부품(js/docs/doc-page.js)이 이것으로 서류를 그리고 · 새로 만들고 · 저장한다.
@@ -777,6 +544,7 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
   window.FoodbellDoc = {
     kind: "staff-pay",
     serialize: serialize,
+    toast: toast,   /* 알림 — 공통 부품도 이것으로 같은 #toast 에 띄운다 */
     load: function (html) {
       sheet.innerHTML = html; recalc();
       if (body.classList.contains("editing")) { addControls(); setCE(true); }   /* 편집 중에 다른 기기 고침이 와도 고칠 수 있게 */
@@ -832,7 +600,7 @@ body.editing .memo [data-ph]:empty::after{content:attr(data-ph)}
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 </script>
 <script type="module">import { readNumber } from './js/docs/amount.js?v=1'; window.readNumber = readNumber;   /* 금액 칸의 '15만' 읽기 */</script>
-<script type="module" src="js/docs/doc-page.js?v=24"></script>
+<script type="module" src="js/docs/doc-page.js?v=27"></script>
 <script src="js/app-back.js?v=2"></script>
 
 

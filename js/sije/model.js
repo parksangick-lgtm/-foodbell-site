@@ -1,7 +1,5 @@
 // 시제행사 내역서 — 화면 · 인쇄 · 시험이 같이 쓰는 순수 계산 (저장소에 붙지 않는다).
 
-export const STATUSES = ['확정', '미확정', '주문없음'];
-
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 // '2026-11-13', '10시' → '2026년 11월 13일 (금) 10시'. 요일은 UTC 로 계산해 기기 시간대와 상관없게 한다.
@@ -28,16 +26,6 @@ export function viewLinkText(ev, link) {
   }
   const place = (ev.titlePlace || '').trim() || (ev.place || '').trim();
   return `[푸드벨] ${when}${place} 시제 내역서 (보기만)\n${link}`;
-}
-
-// 맨 위 큰 줄 = 주소 + 행사일 — 날짜를 고치면 이 줄도 따라 바뀐다.
-export function titleLine(ev) {
-  return `${(ev.titlePlace || '').trim()} ${formatDateText(ev.date, ev.time)}`.trim();
-}
-
-// 품목 줄 이름: 왼쪽 L01 · L02 …, 오른쪽 R01 … (줄마다 이름이 있어 서로 다른 줄을 동시에 고쳐도 안 덮어쓴다)
-export function itemKey(side, index) {
-  return side + String(index).padStart(2, '0');
 }
 
 export function itemsBySide(items) {

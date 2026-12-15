@@ -4,12 +4,12 @@
 import { KINDS, sortDocs, listOrder, editedText, rowCells, filterDocs } from './doc-model.js?v=2';   // 판 번호 — listOrder 를 더했다(11-18), 고치면 올린다
 import {
   putBundle, takeBundle, quoteToEvent, eventQuoteToEvent, quoteToStatement, quoteToWorksheet, scheduleToPay, NOTES_KEY as NOTES,
-} from './handoff.js?v=9';   // 새 export(scheduleToPay, 11-18 보완 12번) — 옛 사본이 오면 화면이 멈춘다(기록장 #78). sheet-page.js · daily-schedule.html 도 ?v=9
+} from './handoff.js?v=10';   // 새 export(scheduleToPay, 11-18 보완 12번) — 옛 사본이 오면 화면이 멈춘다(기록장 #78). sheet-page.js · list-page.js · daily-schedule.html 도 ?v=10
 import { dashTelsIn } from './phone.js';
 import {
   initStore, onUser, signIn, signInForTest, signOutUser, watchDocs, watchDoc, createDoc, saveDoc, removeDoc, atMost, myRole, publishShare,
-  idToken, recentDocs, watchConfirm, eventsOn, writeStaffCar,
-} from '../sije/store.js?v=8';   // 판 번호 — 옛 store.js 저장본과 섞이면 새 이름을 못 찾아 서류가 통째로 안 뜬다(2026-11-03 최종 검토). store.js 를 고치면 올린다
+  idToken, recentDocs, watchConfirm, eventsOn, writeStaffCar, watchNet,
+} from '../sije/store.js?v=11';   // 판 번호 — 옛 store.js 저장본과 섞이면 새 이름을 못 찾아 서류가 통째로 안 뜬다(2026-11-03 최종 검토). store.js 를 고치면 올린다
 
 const D = window.FoodbellDoc;
 const { title, noun } = KINDS[D.kind];
@@ -112,36 +112,17 @@ if (MAKES[D.kind]) {
 const incoming = ['statement', 'sije-quote', 'sije-worksheet', 'staff-pay'].includes(D.kind) && !docId
   ? takeBundle(sessionStorage, D.kind, params.get('make') === '1', Date.now()) : null;
 
-const toastEl = document.createElement('div');
-toastEl.className = 'doc-toast';
-toastEl.setAttribute('role', 'status');
-toastEl.hidden = true;
-document.body.append(toastEl);
-
 function view(name) { document.body.dataset.docView = name; }
-function toast(msg) {
-  toastEl.textContent = msg;
-  toastEl.hidden = false;
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { toastEl.hidden = true; }, 4000);
-}
+// 알림은 화면의 #toast 한 곳 — 화면이 내준 toast(글, 보이는 시간)를 같이 써서 숨김 타이머도 하나다
+const toast = (msg) => D.toast(msg, 4000);
 const why = (e) => e.code || e.message;
 
-// ---------- 연결 상태 (1단계 목록 화면과 같은 방식) ----------
-// 끊긴 채 연 화면은 navigator.onLine 이 '연결됨'으로 나오기도 해서, 저장소가 기기 저장본만 보여 주는 상태가 2초 넘어도 '연결 안 됨'.
-let cacheOnlySince = null;
-const offline = () => !navigator.onLine || (cacheOnlySince !== null && Date.now() - cacheOnlySince > 2000);
-function trackCache(fromCache) {
-  cacheOnlySince = fromCache ? (cacheOnlySince ?? Date.now()) : null;
-  refreshNet();
-  if (fromCache) setTimeout(refreshNet, 2100);
-}
+// ---------- 연결 상태 (목록 · 행사 화면과 같은 판단 — store.js 의 watchNet) ----------
+const { offline, track: trackCache } = watchNet(refreshNet);
 function refreshNet() {
   $('doc-net').hidden = !offline();
   showState();
 }
-addEventListener('online', refreshNet);
-addEventListener('offline', refreshNet);
 
 // ---------- 서류 한 장 ----------
 let shownFrom = null;   // 지금 화면이 바탕으로 삼은 저장소 글자 (그렸거나 올린 것)
@@ -159,10 +140,9 @@ let current = null;     // 마지막으로 받은 서류 (저장 표시용)
 let pending = false;
 let unseen = false;     // 방금 올린 내 저장이 아직 저장소 알림에 안 나타남 — 그 전에 오는 알림은 내 저장보다 옛 내용이라 그리지 않는다 (12-07 일정표 보낸 직후 지문이 사라졌다 돌아옴)
 let failed = false;
-let role = null;        // 'owner' | 'viewer' | 'none' — viewer(직원 보기 명단)는 읽기만: 편집 · 저장 · 새로 만들기 · 지우기 없음
+let role = null;        // 'owner' | 'none'
 let who = null;         // 지금 로그인한 메일 — 늦게 온 역할 확인이 다른 사람 것이면 버린다
 let lastRows = [];      // 목록에서 받은 서류들 — 새 서류가 가장 최근 것에서 이어받을 때 (일일 일정표의 순번 · 전달 메모)
-const viewerOnly = () => role === 'viewer';
 // 역할 확인은 저장소 읽기라 신호가 약하면 10초쯤 걸린다 — 이 기기가 지난번에 확인한 것을 먼저 쓴다 (일일 일정표 최종 검토 I3)
 const ROLE_KEY = 'foodbell-doc-role:';
 const lastRole = (email) => { try { return localStorage.getItem(ROLE_KEY + email); } catch { return null; } };
@@ -200,7 +180,7 @@ function showState() {
 }
 
 D.onSave = () => {
-  if (drawing || gone || !docId || shownFrom === null || viewerOnly()) return;
+  if (drawing || gone || !docId || shownFrom === null) return;
   clearTimeout(timer);
   timer = null;
   if (!D.editing()) return flush();   // 편집 완료 · 칸 밖에서 바뀜 — 모으지 않고 바로 (그 사이 다른 기기 고침이 덮지 않게)
@@ -217,7 +197,7 @@ D.writeStaffCar = writeStaffCar;
 function flush() {
   clearTimeout(timer);
   timer = null;
-  if (drawing || gone || !docId || shownFrom === null || viewerOnly()) return;
+  if (drawing || gone || !docId || shownFrom === null) return;
   const html = D.serialize();
   if (html === lastHtml) {                       // 이 기기에서 바뀐 것 없음
     if (waiting !== null) apply(waiting);
@@ -259,7 +239,7 @@ function publish(removed) {
 // 안 고친 새 서류 지우기 — 지우기는 기기 저장소에 먼저 들어가므로 창을 닫아 끊겨도 다음에 열 때 올라간다.
 // 앱만 바꾸는 것(visibilitychange)으로는 지우지 않는다 — 카톡을 보고 돌아와 마저 쓸 수 있다.
 function dropUntouched() {
-  if (untouched === null || gone || !docId || viewerOnly() || D.serialize() !== untouched) return null;
+  if (untouched === null || gone || !docId || D.serialize() !== untouched) return null;
   gone = true;
   deleting = true;
   clearTimeout(timer);
@@ -370,7 +350,6 @@ document.getElementById('btn-list')?.addEventListener('click', async () => {
 
 // 새 서류 — bundle 이 있으면(3단계) 빈 첫 화면에 받은 칸을 채워서 만든다
 async function makeNew(bundle) {
-  if (viewerOnly()) return;
   const b = $('doc-new');
   b.disabled = true;
   try {
@@ -403,16 +382,7 @@ async function makeNew(bundle) {
 }
 $('doc-new').addEventListener('click', () => makeNew(null));
 
-// 보기 전용이면 편집 버튼이 숨어 있어도 눌리지 않게 (서류 화면의 편집 전환보다 먼저 가로챈다)
-document.addEventListener('click', (e) => {
-  if (viewerOnly() && e.target.closest?.('#btn-edit')) {
-    e.preventDefault();
-    e.stopPropagation();
-  }
-}, true);
-
 $('doc-del').addEventListener('click', async () => {
-  if (viewerOnly()) return;
   if (!confirm(`정말 지울까요? 지운 ${noun}는 되살릴 수 없습니다.`)) return;
   gone = true;
   deleting = true;

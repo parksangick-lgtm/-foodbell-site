@@ -1,5 +1,97 @@
 /* 웹 서류 5종 공통 (2단계) — 목록 · 로그인 · 저장 표시 · 지우기 버튼 · 보기 전환.
-   값은 서류 화면의 :root 변수(sije-list.html 과 같은 값)를 쓴다. js/docs/doc-page.js 가 이 요소들을 끼워 넣는다. */
+   값은 서류 화면의 :root 변수(sije-list.html 과 같은 값)를 쓴다. js/docs/doc-page.js 가 이 요소들을 끼워 넣는다.
+   2026-12-15 정리 G: 서류 화면들의 <style> 에 글자 그대로 똑같이 있던 모양 줄을 아래 '서류 공통 모양' 칸으로 옮김
+   (종이색 · 띠 색 · 굵기 같은 :root 값과, 화면마다 인쇄 · 좁은 화면에서 덮어쓰는 줄은 각 화면에 그대로 둠). */
+
+/* ---------- 서류 공통 모양 (정리 G) — 이 파일을 부르는 <link> 가 화면의 <style> 뒤에 있어,
+   화면에 같은 세기로 덮어쓰는 줄이 남은 규칙은 옮기지 않았다(옮기면 이기고 지는 차례가 뒤집힌다) ---------- */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+.meta-list dt{color:var(--ink-mute); font-weight:var(--w-medium); letter-spacing:.04em}
+.meta-list dd{margin:0; font-variant-numeric:tabular-nums; color:var(--ink)}
+.sec-head h2{font-family:var(--serif); font-weight:var(--w-bold); font-size:19px; color:var(--ink); margin:0; letter-spacing:.02em; white-space:nowrap}
+.sec-head::after{content:""; flex:1; height:2px; background:linear-gradient(90deg, var(--gold) 0 40px, var(--line-strong) 40px)}
+.brief{border:1px solid var(--line); background:var(--band); margin:0}
+.brief-row{display:grid; grid-template-columns:104px 1fr; border-bottom:1px solid var(--line)}
+.brief-row:last-child{border-bottom:0}
+@media (min-width:640px){
+  .brief{display:grid; grid-template-columns:1fr 1fr}
+  .brief-row{border-right:1px solid var(--line)}
+  .brief-row:nth-child(2n){border-right:0}
+  .brief-row:last-child{grid-column:1 / -1; border-right:0}
+}
+.sum-row .v{font-variant-numeric:tabular-nums; color:var(--ink)}
+.sum-row--input{align-items:baseline}
+/* 큰 금액: 이름(합계금액)은 쪼개지 않고, 금액·원은 한 덩어리 — 자리가 모자라면 금액이 다음 줄 오른쪽으로 내려간다 */
+.sum-total{flex-wrap:wrap; row-gap:2px}
+.sum-total .lab{white-space:nowrap}
+.sum-total .val{margin-left:auto; white-space:nowrap}
+@media (max-width:420px){
+  .sum-total .lab{letter-spacing:.1em}
+}
+.sum-total .val em{font-style:normal; font-size:16px; font-weight:var(--w-medium); margin-left:3px}
+.sum-total .val:has([data-k="total"]:empty) em{display:none}
+[data-edit]{outline:none}
+body.editing [data-edit]:focus{box-shadow:inset 0 -2px 0 0 var(--seal)}
+:focus-visible{outline:2px solid var(--seal); outline-offset:2px}
+.btn-del{color:var(--seal-dark); border-color:rgba(110,30,43,.35)}
+.btn-del:hover{background:var(--seal); color:var(--paper); border-color:var(--seal)}
+tr.addrow .btn-mini{width:100%}
+.toolbar{
+  position:fixed; top:14px; right:14px; z-index:40; display:flex; gap:4px;
+  background:var(--paper); border:1px solid var(--line-strong); padding:6px;
+  box-shadow:0 6px 20px -10px rgba(20,12,6,.4);
+}
+.toolbar button:hover{background:var(--band2); color:var(--ink)}
+.toolbar button[aria-pressed="true"]{background:var(--seal); color:var(--paper)}
+.toolbar button.primary{background:var(--seal); color:var(--paper); border-color:var(--seal); font-weight:var(--w-bold)}
+.toolbar button.primary:hover{background:var(--seal-dark); color:var(--paper)}
+.toolbar button[disabled]{opacity:.55; cursor:default}
+.toast{
+  position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
+  z-index:60; max-width:88vw;
+  background:var(--ink); color:var(--paper); font-size:14px; line-height:1.5;
+  padding:11px 16px; border-radius:8px; box-shadow:0 10px 30px -8px rgba(0,0,0,.4);
+}
+@media (max-width:699px){
+  .toast{bottom:calc(120px + env(safe-area-inset-bottom))}
+}
+.hint{
+  max-width:880px; margin:0 auto 14px; font-size:14px; font-weight:var(--w-medium); color:var(--ink-soft);
+  line-height:1.6; padding-right:200px;
+}
+.hint b{font-family:var(--serif); color:var(--seal); font-weight:var(--w-bold); letter-spacing:.04em; margin-right:5px}
+@media (max-width:700px){
+  .hint{padding-right:0}
+}
+/* PC: 오른쪽 위 도구막대(약 470px)가 안내문 첫 줄 끝을 덮었다 → 안내문을 막대 아래에서 시작한다 */
+@media (min-width:701px){
+  .hint{padding-right:0; padding-top:30px}
+}
+@media (max-width:699px){
+  .toolbar{
+    top:auto; right:0; bottom:0; left:0;
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+    border:0; border-top:1px solid var(--line-strong);
+    box-shadow:0 -6px 20px -12px rgba(20,12,6,.45);
+  }
+  .toolbar button{min-height:44px; font-size:14px; line-height:1.25; word-break:keep-all; padding:6px 4px; border:1px solid var(--line-strong)}
+  body.editing [data-edit]{min-height:44px}
+  body.editing span[data-edit], body.editing .meta-list dd{display:inline-flex; align-items:center; min-width:44px}
+  .btn-mini{min-height:44px; min-width:44px}
+  .meta-list{column-gap:8px}
+  .meta-list dt, .meta-list dd{white-space:nowrap}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important; animation:none !important}
+}
+@media print{
+  @page{ size:A4; margin:13mm; }
+  body.editing [data-edit]{background:transparent; box-shadow:none}
+  tr{break-inside:avoid}
+  .brand-tel{min-height:0}
+}
 
 /* 보기 전환 — body[data-doc-view] = loading · login · denied · list · doc · missing.
    서류(doc) 보기가 아닐 때는 서류 · 버튼 막대 · 안내문을 숨긴다 (부품이 뜨기 전에도 숨김 → 빈 양식이 깜빡이지 않게) */
@@ -67,9 +159,6 @@ body[data-doc-view="doc"] .doc-net{display:none}   /* 서류 보기에서는 저
   background:var(--paper); color:var(--seal); border:1px solid var(--seal)}
 .doc-make button:hover{background:var(--band2)}
 
-.doc-toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:60; max-width:88vw;
-  background:var(--ink); color:var(--paper); font-size:15px; padding:12px 16px; border-radius:8px}
-
 /* 휴대폰: '새 서류' 버튼은 화면 아래 고정 한 줄 (서류 보기의 도구 버튼 6개와 같은 자리), 한 줄은 위아래로 쌓는다 */
 @media (max-width:699px){
   .doc-bar{position:fixed; left:0; right:0; bottom:0; z-index:40; margin:0; display:grid; justify-content:stretch;
@@ -77,13 +166,8 @@ body[data-doc-view="doc"] .doc-net{display:none}   /* 서류 보기에서는 저
   .doc-row{grid-template-columns:1fr auto; gap:2px 8px}
   .d-name, .d-time{grid-column:1 / -1}
   .d-time{justify-self:start}
-  .doc-toast{bottom:calc(120px + env(safe-area-inset-bottom))}
 }
 
 @media print{
-  .doc-gate, .doc-state, .doc-del-wrap, .doc-make, .doc-toast, #doc-search, #doc-retry{display:none !important}
+  .doc-gate, .doc-state, .doc-del-wrap, .doc-make, #doc-search, #doc-retry{display:none !important}
 }
-/* 보기 명단(직원) — 일일 일정표 읽기만: 편집 · 새로 만들기 · 지우기 버튼 없음 (js/docs/doc-page.js 가 body[data-role] 을 단다) */
-body[data-role="viewer"] #doc-new,
-body[data-role="viewer"] #doc-del,
-body[data-role="viewer"] #btn-edit{display:none !important}

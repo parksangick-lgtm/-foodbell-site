@@ -124,7 +124,7 @@ def test_quote_without_supply_notes_amount(pc, repo_url, custom_token, test_db, 
     pc.click('#doc-make-statement')
     pc.wait_for_url(STATEMENT_DONE, timeout=20_000)
     wait_view(pc, 'doc')
-    pc.locator('.doc-toast', has_text='금액을 읽지 못했습니다').wait_for(timeout=10_000)
+    pc.locator('#toast', has_text='금액을 읽지 못했습니다').wait_for(timeout=10_000)
     doc = wait_db(test_db.collection('docs').document(opened_doc_id(pc, made)), lambda s: s.exists).to_dict()
     assert doc['total'] == ''                                                # 단가가 비어 합계도 빈 칸
 
@@ -241,7 +241,7 @@ def test_sheet_bad_amount_notes_amount(pc, repo_url, custom_token, test_db, made
     pc.click('#make-statement')
     pc.wait_for_url(STATEMENT_DONE, timeout=20_000)
     wait_view(pc, 'doc')
-    pc.locator('.doc-toast', has_text='금액을 읽지 못했습니다').wait_for(timeout=10_000)
+    pc.locator('#toast', has_text='금액을 읽지 못했습니다').wait_for(timeout=10_000)
     doc = wait_db(test_db.collection('docs').document(opened_doc_id(pc, made)), lambda s: s.exists).to_dict()
     assert doc['total'] == ''
 
@@ -320,7 +320,7 @@ def test_sheet_to_quote_blank_fields_note(pc, repo_url, custom_token, test_db, m
     pc.click('#make-quote')
     pc.wait_for_url(QUOTE_DONE, timeout=20_000)
     wait_view(pc, 'doc')
-    pc.locator('.doc-toast', has_text='고객 이름을 읽지 못했습니다').wait_for(timeout=10_000)
+    pc.locator('#toast', has_text='고객 이름을 읽지 못했습니다').wait_for(timeout=10_000)
     opened_doc_id(pc, made)
     dd = pc.eval_on_selector_all('.brief-row dd', BRIEF)
     assert dd[0] == '귀중' and dd[2] == ''

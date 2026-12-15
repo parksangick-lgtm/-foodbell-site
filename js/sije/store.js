@@ -2,7 +2,7 @@
 // 화면 코드는 이 파일만 부르고 파이어베이스를 직접 부르지 않는다.
 // 오프라인 저장을 켜 둔다: 열어 본 적 있는 행사는 인터넷 없이도 열리고, 고친 것은 연결되면 올라간다.
 import { SDK, projectConfig } from './firebase-config.js';
-import { newEventFromTemplate } from './model.js?v=2';   // 부르는 곳 모두 같은 주소 — 고치면 전부 올린다
+import { newEventFromTemplate } from './model.js?v=3';   // 부르는 곳 모두 같은 주소 — 고치면 전부 올린다
 import { staffCarPatch } from '../docs/staff-car.js?v=1';   // 일일 일정표(daily-schedule.html)와 같은 주소 — 고치면 둘 다 올린다
 // 이 파일을 고치면 부르는 곳(doc-page.js · list-page.js · sheet-page.js · 시험 test_sheet_page.py)의 store.js?v= 를 같이 올린다
 
@@ -49,13 +49,12 @@ export function signOutUser() {
   return au.signOut(auth);
 }
 
-// 로그인한 사람의 자리 — 허락 목록(allow)에 있으면 주인, 아니면 보기 명단(viewers)에 있으면 보기 전용(일일 일정표만).
+// 로그인한 사람의 자리 — 허락 목록(allow)에 있으면 주인, 아니면 'none'.
 // 규칙이 자기 메일의 문서만 읽게 해 준다. 문서가 없으면 그 자리가 아니고, 못 읽으면(끊김) 실패 — 부르는 쪽이 지난번 것을 쓴다.
 export async function myRole(email) {
   const key = (email || '').toLowerCase();
   const has = (c) => fs.getDoc(fs.doc(db, c, key)).then((s) => s.exists());   // 못 읽으면(끊김) 실패로 — '없음' 과 섞지 않는다
   if (await has('allow')) return 'owner';
-  if (await has('viewers')) return 'viewer';
   return 'none';
 }
 
@@ -66,6 +65,24 @@ export function signInForTest(token) {
 }
 
 const meta = (snap) => ({ fromCache: snap.metadata.fromCache, pending: snap.metadata.hasPendingWrites });
+
+// '연결 안 됨' 판단 — 목록(list-page.js) · 행사(sheet-page.js) · 서류(doc-page.js)가 같이 쓴다.
+// 신호가 약한 산속이나 끊긴 채 연 화면은 navigator.onLine 이 '연결됨'으로 나오기도 해서,
+// 저장소가 기기 저장본만 보여 주는 상태(meta 의 fromCache)가 2초 넘게 이어져도 끊김으로 본다.
+// paint = 그 화면의 표시를 다시 그리는 함수 — 연결이 바뀔 때 · track 때 · 기기 저장본이면 2.1초 뒤에 다시 부른다.
+export function watchNet(paint) {
+  let cacheOnlySince = null;
+  addEventListener('online', paint);
+  addEventListener('offline', paint);
+  return {
+    offline: () => !navigator.onLine || (cacheOnlySince !== null && Date.now() - cacheOnlySince > 2000),
+    track(fromCache) {
+      cacheOnlySince = fromCache ? (cacheOnlySince ?? Date.now()) : null;
+      paint();
+      if (fromCache) setTimeout(paint, 2100);
+    },
+  };
+}
 
 export function watchEvents(cb, onError) {
   return fs.onSnapshot(fs.collection(db, 'events'), { includeMetadataChanges: true },

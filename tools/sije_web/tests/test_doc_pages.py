@@ -16,7 +16,6 @@ from google.cloud import firestore
 
 ALLOWED = 'docs-allowed@example.com'
 DENIED = 'docs-denied@example.com'
-VIEWER = 'docs-viewer@example.com'   # 보기 명단(직원) — 일일 일정표만 읽는다
 
 # (종류, 파일, 이름, 목록 제목, 보내기 버튼 글자, 새 서류의 구분값(None = 오늘 작성일), 휴대폰에서 고칠 글자 칸)
 PAGES = [
@@ -489,7 +488,7 @@ def pay_fill(page, n):
 
 
 def test_staff_pay_photo_is_phone_cards(pc, repo_url, custom_token, made, tmp_path):
-    """사진은 일일 일정표처럼 휴대폰 카드 묶음 — 폭 1080 · 9:16 안, 첫 장에 제목 · 지급일, 사람마다 카드, 끝에 인원 · 총 지급액.
+    """사진은 일일 일정표처럼 휴대폰 카드 묶음 한 장 — 폭 1080, 위에 제목 · 지급일, 사람마다 카드, 끝에 인원 · 총 지급액.
     상호 · 도장 · 문서번호 · 작성일자는 넣지 않는다 (사장님 2026-10-26 — 휴대폰 폭 그대로 찍은 한 장이 카톡에서 길쭉했다)."""
     open_list(pc, repo_url, 'staff-pay.html', custom_token(ALLOWED, allowed=True))
     new_doc(pc, made)
@@ -500,7 +499,7 @@ def test_staff_pay_photo_is_phone_cards(pc, repo_url, custom_token, made, tmp_pa
     names, shots, sizes = save_pages(pc, tmp_path)
     assert names == [f'알바비지급내역서_{datetime.date.today():%Y-%m-%d}.png'], names
     assert shots == [[1, 2, 3]], shots
-    assert sizes[0][0] == 1080 and sizes[0][1] / sizes[0][0] <= 16 / 9 * 1.03, sizes
+    assert sizes[0][0] == 1080, sizes
     text = pc.evaluate('window.__shots[0]')
     for s in ('푸드벨 알바비 지급내역서', day_label(datetime.date.today()), '1번 · 가짜1 · 150,000원', '010-0000-0001',
               '10/31 (금) 가짜시 시제 출장', '가짜은행 000-0000-0001', '3번 · 가짜3 · 110,000원', '인원 3명', '410,000원', '모두 계좌이체'):
@@ -509,9 +508,10 @@ def test_staff_pay_photo_is_phone_cards(pc, repo_url, custom_token, made, tmp_pa
         assert s not in text, s
 
 
-def test_staff_pay_many_people_split_into_pages(phone, repo_url, custom_token, made, tmp_path):
-    """열 명이면 사진이 장마다 나뉜다 — 어느 장도 9:16 보다 길지 않고, 한 사람이 두 장에 갈리지 않는다.
-    제목은 첫 장에만, 인원 · 총 지급액은 마지막 장에만. 휴대폰에서 보내도 폭 1080 (전에는 휴대폰 폭 그대로 한 장)."""
+def test_staff_pay_many_people_one_photo(phone, repo_url, custom_token, made, tmp_path):
+    """열 명이어도 사진은 세로로 긴 한 장 — 1~10번 카드가 모두 그 한 장에, 이름은 작성일자만(_1 없음), 장 번호 없음.
+    제목과 인원 · 총 지급액이 같은 장에. 9:16 장마다 나누면 둘째 장부터 안 본다(일정표, 사장님 2026-11-20).
+    휴대폰에서 보내도 폭 1080 (전에는 휴대폰 폭 그대로 한 장)."""
     open_list(phone, repo_url, 'staff-pay.html', custom_token(ALLOWED, allowed=True))
     new_doc(phone, made)
     phone.click('#btn-edit')
@@ -519,14 +519,12 @@ def test_staff_pay_many_people_split_into_pages(phone, repo_url, custom_token, m
     phone.click('#btn-edit')
     watch_shots(phone, 'root.innerText')
     names, shots, sizes = save_pages(phone, tmp_path)
-    assert len(names) >= 2 and names[0].endswith('_1.png') and names[1].endswith('_2.png'), names
-    assert sum(shots, []) == list(range(1, 11)), shots
-    for w, h in sizes:
-        assert w == 1080 and h / w <= 16 / 9 * 1.03, sizes
+    assert names == [f'알바비지급내역서_{datetime.date.today():%Y-%m-%d}.png'], names
+    assert shots == [list(range(1, 11))], shots
+    assert sizes[0][0] == 1080 and sizes[0][1] > 16 / 9 * 1080, sizes   # 열 명이면 9:16 보다 긴 한 장
     texts = phone.evaluate('window.__shots')
-    assert '푸드벨 알바비 지급내역서' in texts[0] and all('푸드벨 알바비 지급내역서' not in t for t in texts[1:]), texts
-    assert '총 지급액 1,460,000원' in texts[-1] and all('총 지급액' not in t for t in texts[:-1]), texts
-    assert all(f'{i + 1}/{len(names)}' in t for i, t in enumerate(texts)), texts
+    assert len(texts) == 1 and '푸드벨 알바비 지급내역서' in texts[0] and '총 지급액 1,460,000원' in texts[0], texts
+    assert '1/1' not in texts[0], texts                                 # 장 번호 자리를 치웠다
 
 
 def test_staff_pay_send_asks_about_private_info(pc, repo_url, custom_token, made):
@@ -803,24 +801,12 @@ def test_deleted_elsewhere_shows_missing_and_does_not_recreate(pc, repo_url, cus
     assert not ref.get().exists
 
 
-# ---------- 보기 명단(직원) — 일일 일정표 계획 Task 2 ----------
+# ---------- 로그인한 사람의 자리 — 일일 일정표 계획 Task 2 ----------
 
-def test_viewer_sees_denied_on_other_kinds(pc, repo_url, custom_token):
-    pc.goto(f'{repo_url}staff-pay.html?testToken={custom_token(VIEWER, allowed=False, viewer=True)}')
-    pc.get_by_text('권한이 없습니다').wait_for(timeout=20_000)
-    assert pc.locator('#doc-rows .doc-row').count() == 0
-
-
-def test_body_role_marks_owner_and_viewer(pc, browser, repo_url, custom_token):
-    """화면이 로그인한 사람의 자리를 안다 — 주인(allow)이면 owner, 보기 명단이면 viewer."""
+def test_body_role_marks_owner(pc, repo_url, custom_token):
+    """화면이 로그인한 사람의 자리를 안다 — 주인(allow)이면 owner."""
     open_list(pc, repo_url, 'staff-pay.html', custom_token(ALLOWED, allowed=True))
     pc.wait_for_function("document.body.dataset.role === 'owner'", timeout=10_000)
-    ctx, other = new_ctx(browser)
-    try:
-        other.goto(f'{repo_url}staff-pay.html?testToken={custom_token(VIEWER, allowed=False, viewer=True)}')
-        other.wait_for_function("document.body.dataset.role === 'viewer'", timeout=20_000)
-    finally:
-        ctx.close()
 
 
 # ---------- 일일 일정표 전용 (계획 Task 3) ----------
@@ -1360,24 +1346,6 @@ def test_daily_fifteen_rows_one_photo(pc, browser, repo_url, custom_token, made,
     assert results['휴대폰'][2] == results['PC'][2], results     # 휴대폰도 PC 와 같은 크기
 
 
-def test_daily_viewer_sees_list_and_doc_without_edit(pc, browser, repo_url, custom_token, made):
-    owner = custom_token(ALLOWED, allowed=True)
-    doc_id = daily_new(pc, repo_url, owner, made)
-    ctx, staff = new_ctx(browser, phone=True)
-    try:
-        open_list(staff, repo_url, DAILY, custom_token(VIEWER, allowed=False, viewer=True))
-        staff.wait_for_function("document.body.dataset.role === 'viewer'", timeout=10_000)
-        staff.locator(f'#doc-rows .doc-row[data-id="{doc_id}"]').wait_for(timeout=15_000)
-        assert staff.locator('#doc-new').is_hidden()
-        staff.click(f'#doc-rows .doc-row[data-id="{doc_id}"]')
-        wait_view(staff, 'doc')
-        assert staff.locator('#btn-edit').is_hidden() and staff.locator('#doc-del').is_hidden()
-        assert staff.locator('#btn-send').is_visible() and staff.locator('#btn-print').is_visible()
-        assert staff.errors == [], staff.errors
-    finally:
-        ctx.close()
-
-
 def test_daily_copy_text_ends_with_site_url(pc, repo_url, custom_token, made):
     pc.context.grant_permissions(['clipboard-read', 'clipboard-write'])
     daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
@@ -1858,31 +1826,19 @@ def test_daily_confirm_read_error_shows_line(browser, repo_url, custom_token, te
 OWNER_FLAG = "localStorage.getItem('foodbell-owner-device')"   # 사장님 브라우저 표시 — 있으면 직원 화면이 열어본 기록을 안 남긴다
 
 
-def test_daily_owner_flag_set_for_owner_only(pc, browser, repo_url, custom_token, test_db, made, share_key):
+def test_daily_owner_flag_set_for_owner_only(pc, repo_url, custom_token, test_db, made, share_key):
     """주인으로 일정표 화면이 열려 직원 확인 칸을 받으면 그 브라우저에 사장님 표시(foodbell-owner-device = '1') — 같은 크롬으로
-    직원 화면을 열어도 기록이 안 늘게. 보기 명단(직원 계정)으로 열면 남기지 않는다 (로그인 방법은 test_body_role_marks_owner_and_viewer)."""
+    직원 화면을 열어도 기록이 안 늘게."""
     open_list(pc, repo_url, DAILY, custom_token(ALLOWED, allowed=True))
     pc.wait_for_function("document.body.dataset.role === 'owner'", timeout=10_000)
     assert pc.evaluate(OWNER_FLAG) is None                         # 목록만 연 동안은 없다 (대조)
-    doc_id = new_doc(pc, made)
+    new_doc(pc, made)
     pc.click('#btn-edit')
     edit_cell(pc, 'tr.item [data-f="staff"]', '가짜하나')
     edit_cell(pc, 'tr.item [data-f="work"]', '가짜동 상차림')
     pc.click('#btn-edit')
     wait_confirm(pc, ['직원 확인 0/1 · 아직 1', '가짜하나 | 아직'])
     assert pc.evaluate(OWNER_FLAG) == '1'
-    ctx, staff = new_ctx(browser, phone=True)
-    try:
-        open_list(staff, repo_url, DAILY, custom_token(VIEWER, allowed=False, viewer=True))
-        staff.wait_for_function("document.body.dataset.role === 'viewer'", timeout=10_000)
-        staff.locator(f'#doc-rows .doc-row[data-id="{doc_id}"]').wait_for(timeout=15_000)
-        staff.click(f'#doc-rows .doc-row[data-id="{doc_id}"]')
-        wait_view(staff, 'doc')
-        staff.wait_for_timeout(4_000)                              # 주인이었다면 확인 칸을 받았을 만큼
-        assert staff.evaluate(OWNER_FLAG) is None
-        assert staff.errors == [], staff.errors
-    finally:
-        ctx.close()
 
 
 NAMES7 = ['가짜일', '가짜이', '가짜삼', '가짜사', '가짜오', '가짜육', '가짜칠']   # 실제 게시판처럼 세 글자 · 한 일정표 최대 7명 (가짜 이름)
@@ -2008,7 +1964,7 @@ def test_daily_login_and_denied_point_staff_to_notice(pc, repo_url, custom_token
 def test_daily_leave_field_and_no_map_field(pc, repo_url, custom_token, test_db, made, share_key):
     """출발 칸 — 보기에서 출발이 보이고, 게시판 한 장에 leave 가 들어간다. 전화 칸은 숫자 자판.
     지도 링크 칸(map)은 2026-10-30 뺐다(사장님 — 장소 글자가 이미 지도 검색을 연다): 편집에도 칸이 없고, 게시판 한 장에도 map 이 없다.
-    그 전에 저장된 일정표에 남은 지도 링크 칸은 불러올 때 지우고, 장소 글자는 늘 검색 주소를 연다."""
+    장소 글자는 늘 검색 주소를 연다."""
     doc_id = daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
     assert pc.get_attribute('tr.item [data-f="tel"]', 'inputmode') == 'tel'
     assert pc.get_attribute('tr.item [data-f="lead-tel"]', 'inputmode') == 'tel'
@@ -2024,15 +1980,6 @@ def test_daily_leave_field_and_no_map_field(pc, repo_url, custom_token, test_db,
     snap = wait_db(test_db.collection('share').document(share_key), lambda s: doc_id in (s.to_dict() or {}).get('entries', {}))
     rows = snap.to_dict()['entries'][doc_id]['rows']
     assert rows[0]['leave'] == '06:30 가게' and 'map' not in rows[0]
-    # 10-30 전에 저장된 일정표 — 지도 링크 칸이 든 저장본을 불러오면 그 칸이 사라지고, 장소는 검색 주소
-    old = pc.evaluate("() => window.FoodbellDoc.serialize()")
-    old = old.replace('data-f="place" data-ph="장소">가짜추모공원</span>',
-                      'data-f="place" data-ph="장소">가짜추모공원</span><span class="sub maplink" data-edit data-t="text" data-f="map">https://naver.me/abc</span>')
-    assert 'data-f="map"' in old                                   # 바꿔 넣은 것이 실제로 들어갔는지(양성 대조군)
-    pc.evaluate("h => window.FoodbellDoc.load(h)", old)
-    assert pc.locator('tr.item [data-f="map"]').count() == 0
-    assert pc.get_attribute('tr.item:nth-child(1) [data-f="place"] a', 'href').startswith('https://m.map.naver.com/search2/search.naver?query=')
-    assert 'data-f="map"' not in pc.evaluate("() => window.FoodbellDoc.serialize()")
 
 
 def test_daily_contacts_button_fills_tel(pc, repo_url, custom_token, made):
@@ -3364,13 +3311,13 @@ def ev_day(offset):
 
 def test_daily_events_button_owner_editing_only(pc, repo_url, custom_token, made):
     """'확정 행사 불러오기' 단추 — 편집 중 · 주인만, 줄 추가 행 안('줄 추가' 바로 아래). 44px · 14px 이상, 줄을 더해도 하나.
-    저장 HTML(serialize) · 인쇄에는 없다. 주인이 아니면 넣지 않는다 — 자리 표시를 viewer 로 바꾸고 편집을 켜면 없고,
-    owner 로 되돌리면 있다(대조). 실제 보기 명단은 편집을 못 켠다(test_daily_viewer_sees_list_and_doc_without_edit)."""
+    저장 HTML(serialize) · 인쇄에는 없다. 주인이 아니면 넣지 않는다 — 자리 표시를 none 으로 바꾸고 편집을 켜면 없고,
+    owner 로 되돌리면 있다(대조)."""
     daily_new(pc, repo_url, custom_token(ALLOWED, allowed=True), made)
     btn = pc.locator(EVENTS_BTN)
     assert btn.count() == 0                                         # 편집 전에는 없다
-    # viewer 표시면 편집 단추가 숨는다(docs.css) — 단추를 글로 누른다(공통 부품의 속 자리는 owner 라 막지 않는다)
-    pc.evaluate("document.body.dataset.role = 'viewer'; document.getElementById('btn-edit').click()")
+    # 단추를 글로 누른다(공통 부품의 속 자리는 owner 라 막지 않는다)
+    pc.evaluate("document.body.dataset.role = 'none'; document.getElementById('btn-edit').click()")
     pc.locator('tr.addrow').wait_for()
     pc.wait_for_timeout(300)
     assert btn.count() == 0

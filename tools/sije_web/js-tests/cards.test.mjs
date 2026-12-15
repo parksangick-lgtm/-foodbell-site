@@ -1,7 +1,7 @@
 // js/docs/cards.js 시험 — 일일 일정표 직원 사진(휴대폰 카드)의 줄 만들기 · 보냄 표시 (설계 2026-10-24 2절)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W, SHOT_H } from '../../../js/docs/cards.js';
+import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from '../../../js/docs/cards.js';
 
 test('카드 줄 — 머리 · 출발 · 장소 · 연락처 · 행사 · 금액 · 팀장 · 안내 · 장례 · 메모 순, 빈 칸은 뺌', () => {
   const lines = cardLines({ no: 2, staff: '박○○', car: '스타렉스', leave: '06:30 가게', time: '11시20분', place: '가짜추모공원',
@@ -37,9 +37,9 @@ test('보냄 표시', () => {
   assert.equal(stampText(1, new Date(2026, 0, 3, 7, 5)), '01-03 07:05 보냄 · 1차');
 });
 
-test('상수 — 아래 문구 두 줄, 사진 폭 540 · 한 장 960', () => {
+test('상수 — 아래 문구 두 줄, 사진 폭 540', () => {
   assert.equal(STAFF_NOTE, "전화 · 지도는 홈 화면의 '푸드벨 일정' 아이콘을 누르세요");
   // 확인은 직원 화면의 이름 단추로 받는다 — 밤 8시 알림이 그 기록만 센다. 좋아요만 누르면 '안 본 사람'으로 나갔다 (2026-11-24 카운슬 1번)
   assert.equal(STAFF_LIKE, "확인은 '푸드벨 일정'에서 본인 이름을 눌러 주세요 · 고친 내용은 그 화면이 최신입니다");
-  assert.deepEqual([SHOT_W, SHOT_H], [540, 960]);
+  assert.equal(SHOT_W, 540);
 });

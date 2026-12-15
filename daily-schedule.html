@@ -36,8 +36,6 @@
 
   --w-normal:500; --w-medium:600; --w-bold:700;
 }
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
 body{
   margin:0;
   background:var(--cream); color:var(--ink);
@@ -66,16 +64,12 @@ body{
 .doc-meta{display:flex; align-items:flex-start; gap:18px}
 .doc-title{font-family:var(--serif); font-weight:var(--w-bold); font-size:24px; letter-spacing:.3em; color:var(--ink); margin:0 0 10px; text-indent:.3em}
 .meta-list{display:grid; grid-template-columns:auto auto; gap:3px 12px; font-size:14.5px; line-height:1.6; margin:0}
-.meta-list dt{color:var(--ink-mute); font-weight:var(--w-medium); letter-spacing:.04em}
-.meta-list dd{margin:0; font-variant-numeric:tabular-nums; color:var(--ink)}
 .seal{flex:none; width:64px; height:64px; transform:rotate(-4deg)}
 .rule-double{border:0; height:4px; border-top:2px solid var(--seal); border-bottom:1px solid var(--line-strong); margin:22px 0 30px}
 
 /* ---------- 섹션 제목 ---------- */
 .sec-head{display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; margin:0 0 14px}
-.sec-head h2{font-family:var(--serif); font-weight:var(--w-bold); font-size:19px; color:var(--ink); margin:0; letter-spacing:.02em; white-space:nowrap}
 .sec-head .hanja{font-size:14px; font-weight:var(--w-medium); color:var(--gold-deep); letter-spacing:.14em; font-family:var(--serif); white-space:nowrap}
-.sec-head::after{content:""; flex:1; height:2px; background:linear-gradient(90deg, var(--gold) 0 40px, var(--line-strong) 40px)}
 section + section{margin-top:34px}
 
 /* ---------- 공급받는 자 / 공급자 ---------- */
@@ -112,7 +106,6 @@ table.stmt td.n{text-align:right; font-variant-numeric:tabular-nums; white-space
 table.stmt td.c{text-align:center}
 table.stmt td.item-name{font-weight:var(--w-medium)}
 tr.addrow td{padding:6px 8px; background:rgba(176,141,87,.06)}
-tr.addrow .btn-mini{width:100%}
 /* 사진으로 채우기 (2026-11-03) — 줄 추가 아래 한 줄, 읽는 동안은 막힘 */
 tr.addrow .btn-photo{margin-top:6px; min-height:44px}
 tr.addrow .btn-photo:disabled{opacity:.55; cursor:default}
@@ -123,7 +116,6 @@ tr.addrow .btn-events{margin-top:6px; min-height:44px}
 .totals{display:flex; margin-top:22px}
 .sum{min-width:300px; width:min(380px, 100%); margin-left:auto}
 .sum-row{display:flex; justify-content:space-between; gap:16px; padding:8px 0; font-size:15.5px; font-weight:var(--w-medium); color:var(--ink-soft); border-bottom:1px solid var(--line)}
-.sum-row .v{font-variant-numeric:tabular-nums; color:var(--ink)}
 .sum-total{
   display:flex; justify-content:space-between; align-items:baseline; gap:16px;
   margin-top:12px; padding:13px 16px; background:var(--seal); color:var(--paper);
@@ -131,12 +123,7 @@ tr.addrow .btn-events{margin-top:6px; min-height:44px}
 .sum-total .lab{font-family:var(--serif); font-weight:var(--w-bold); font-size:16px; letter-spacing:.16em}
 .sum-total .val{font-family:var(--serif); font-weight:var(--w-bold); font-size:25px; font-variant-numeric:tabular-nums}
 /* 큰 금액: 이름(합계금액)은 쪼개지 않고, 금액·원은 한 덩어리 — 자리가 모자라면 금액이 다음 줄 오른쪽으로 내려간다 */
-.sum-total{flex-wrap:wrap; row-gap:2px}
-.sum-total .lab{white-space:nowrap}
-.sum-total .val{margin-left:auto; white-space:nowrap}
-@media (max-width:420px){ .sum-total{padding-left:13px; padding-right:13px} .sum-total .lab{letter-spacing:.1em} .sum-total .val{font-size:23px} }
-.sum-total .val em{font-style:normal; font-size:16px; font-weight:var(--w-medium); margin-left:3px}
-.sum-total .val:has([data-k="total"]:empty) em{display:none}
+@media (max-width:420px){ .sum-total{padding-left:13px; padding-right:13px} .sum-total .val{font-size:23px} }
 .sum-hangul{margin:9px 0 0; font-family:var(--serif); font-size:15.5px; font-weight:var(--w-bold); color:var(--ink); text-align:right}
 .sum-note{margin:4px 0 0; font-size:14px; font-weight:var(--w-medium); color:var(--ink-mute); text-align:right}
 
@@ -145,13 +132,10 @@ tr.addrow .btn-events{margin-top:6px; min-height:44px}
 .receiver .line{display:inline-block; width:150px; border-bottom:1px solid var(--ink-soft)}
 
 /* ---------- 편집 표시 ---------- */
-[data-edit]{outline:none}
 body.editing [data-edit]{background:rgba(176,141,87,.16); box-shadow:inset 0 -1px 0 0 var(--gold-deep); cursor:text}
-body.editing [data-edit]:focus{box-shadow:inset 0 -2px 0 0 var(--seal)}
 body.editing [data-edit]:empty{display:inline-block; min-width:2.6em}
 body.editing td[data-edit]:empty::after,
 body.editing span[data-edit]:empty::after{content:"입력"; color:var(--ink-mute); font-size:.85em; font-weight:var(--w-normal)}
-:focus-visible{outline:2px solid var(--seal); outline-offset:2px}
 
 .rowctl{display:inline-flex; flex-wrap:wrap; gap:4px; margin-left:6px; vertical-align:middle}
 .btn-mini{
@@ -160,35 +144,16 @@ body.editing span[data-edit]:empty::after{content:"입력"; color:var(--ink-mute
   border-radius:3px; padding:6px 8px; white-space:nowrap;
 }
 .btn-mini:hover{border-color:var(--seal); color:var(--seal); background:#fff}
-.btn-del{color:var(--seal-dark); border-color:rgba(110,30,43,.35)}
-.btn-del:hover{background:var(--seal); color:var(--paper); border-color:var(--seal)}
 .btn-state[aria-pressed="true"]{background:var(--seal); color:var(--paper); border-color:var(--seal)}   /* 연기 · 취소 켜짐 (사장님 10-24 저녁) */
 body:not(.editing) .rowctl,
 body:not(.editing) tr.addrow{display:none !important}
 
 /* ---------- 도구막대 ---------- */
-.toolbar{
-  position:fixed; top:14px; right:14px; z-index:40; display:flex; gap:4px;
-  background:var(--paper); border:1px solid var(--line-strong); padding:6px;
-  box-shadow:0 6px 20px -10px rgba(20,12,6,.4);
-}
 .toolbar button{
   font-family:var(--sans); font-size:14px; font-weight:var(--w-medium); color:var(--ink-soft);
   background:transparent; border:1px solid transparent; padding:6px 11px; cursor:pointer;
 }
-.toolbar button:hover{background:var(--band2); color:var(--ink)}
-.toolbar button[aria-pressed="true"]{background:var(--seal); color:var(--paper)}
-.toolbar button.primary{background:var(--seal); color:var(--paper); border-color:var(--seal); font-weight:var(--w-bold)}
-.toolbar button.primary:hover{background:var(--seal-dark); color:var(--paper)}
-.toolbar button[disabled]{opacity:.55; cursor:default}
 
-.toast{
-  position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
-  z-index:60; max-width:88vw;
-  background:var(--ink); color:var(--paper); font-size:14px; line-height:1.5;
-  padding:11px 16px; border-radius:8px; box-shadow:0 10px 30px -8px rgba(0,0,0,.4);
-}
-@media (max-width:699px){ .toast{bottom:calc(120px + env(safe-area-inset-bottom))} }
 /* 문자 붙여넣기 창 */
 .paste-dlg{width:min(560px, calc(100vw - 32px)); border:1px solid var(--line-strong); border-top:3px solid var(--seal); background:var(--paper); color:var(--ink); padding:16px}
 .paste-dlg::backdrop{background:rgba(18,12,6,.45)}
@@ -203,20 +168,7 @@ body:not(.editing) tr.addrow{display:none !important}
    위에 고정하면 안내문 첫 줄을 가리고, 좁은 칸에서 버튼 글자가 쪼개졌다. */
 @media (max-width:699px){
   body{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
-  .toolbar{
-    top:auto; right:0; bottom:0; left:0;
-    display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;
-    padding:8px 8px calc(8px + env(safe-area-inset-bottom));
-    border:0; border-top:1px solid var(--line-strong);
-    box-shadow:0 -6px 20px -12px rgba(20,12,6,.45);
-  }
-  .toolbar button{min-height:44px; font-size:14px; line-height:1.25; word-break:keep-all; padding:6px 4px; border:1px solid var(--line-strong)}
-  body.editing [data-edit]{min-height:44px}
-  body.editing span[data-edit], body.editing .meta-list dd{display:inline-flex; align-items:center; min-width:44px}
-  .btn-mini{min-height:44px; min-width:44px}
   .doc-meta{gap:10px}
-  .meta-list{column-gap:8px}
-  .meta-list dt, .meta-list dd{white-space:nowrap}
 }
 @media (max-width:359px){ .seal{width:48px; height:48px} }   /* 아주 좁은 폰: 문서번호 자리를 만든다 */
 
@@ -239,23 +191,17 @@ body:not(.editing) tr.addrow{display:none !important}
   .receiver .line{width:120px}
 }
 
-@media (prefers-reduced-motion:reduce){ *{transition:none !important; animation:none !important} }
-
 /* ---------- 인쇄 (A4 한 장) ---------- */
 @media print{
-  @page{ size:A4; margin:13mm; }
   body{padding:0; background:var(--paper); font-size:11.5pt; line-height:1.5; -webkit-print-color-adjust:exact; print-color-adjust:exact}
   .sheet{max-width:none; border:0; border-top:2.5pt solid var(--seal); box-shadow:none; padding:0; padding-top:5mm}
-  .brand-tel{min-height:0}
   .toolbar,.toast,.rowctl,tr.addrow{display:none !important}
-  body.editing [data-edit]{background:transparent; box-shadow:none}
   body.editing td[data-edit]:empty::after, body.editing span[data-edit]:empty::after{content:none}
   .rule-double{margin:12px 0 16px}
   section + section{margin-top:20px}
   .sec-head{margin-bottom:8px}
   .prow dt,.prow dd{padding-top:4px; padding-bottom:4px; min-height:0}
   table.stmt thead th,table.stmt td{padding-top:6px; padding-bottom:6px}
-  tr{break-inside:avoid}
   .totals{margin-top:12px}
   .sum-row{padding:5px 0}
   .sum-total{margin-top:8px; padding:9px 16px}
@@ -463,7 +409,7 @@ body.editing .day [data-ph]:empty::after{content:attr(data-ph)}
   body.editing .day [data-ph]:empty::after{content:none}
 }
 </style>
-<link rel="stylesheet" href="css/docs.css?v=4">
+<link rel="stylesheet" href="css/docs.css?v=7">
 </head>
 <body>
 <div class="toolbar">
@@ -545,6 +491,7 @@ body.editing .day [data-ph]:empty::after{content:attr(data-ph)}
 
 </article>
 
+<script src="js/docs/doc-tools.js?v=2"></script>
 <script type="module">
 /* 일일 일정표 — 알바비 지급내역서(staff-pay.html)의 편집 · 저장 · 보내기 틀을 그대로 쓴다.
    다른 점: 한 줄 = 일 하나 / 날짜를 보고 요일 · 음력을 저절로 / 금액 = 인원 × 단가(저절로, 하루 합계 없음)
@@ -553,9 +500,9 @@ body.editing .day [data-ph]:empty::after{content:attr(data-ph)}
 import { lunarText } from './js/docs/lunar.js?v=1';
 import { readNumber } from './js/docs/amount.js?v=1';
 import { parseOrder } from './js/docs/order-text.js?v=4';
-import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from './js/docs/cards.js?v=6';
+import { cardLines, stampText, STAFF_NOTE, STAFF_LIKE, SHOT_W } from './js/docs/cards.js?v=7';
 import { staffNames, staffView, staffSummary, staffRowText, unknownText } from './js/docs/confirm.js?v=2';
-import { parseAmount } from './js/docs/handoff.js?v=9';   // 확정 행사 불러오기의 금액 — 다른 서류 잇기와 같은 내역서 규칙 (doc-page.js 와 같은 주소)
+import { parseAmount } from './js/docs/handoff.js?v=10';   // 확정 행사 불러오기의 금액 — 다른 서류 잇기와 같은 내역서 규칙 (doc-page.js 와 같은 주소)
 import { splitCar, joinCar } from './js/docs/staff-car.js?v=1';
 
 const SITE = 'https://foodbell.kr/';
@@ -567,16 +514,9 @@ const FIELDS = ['staff', 'car', 'leave', 'time', 'place', 'tel', 'work', 'people
 
 const sheet = document.querySelector('.sheet');
 const body = document.body;
-const each = (list, fn) => Array.prototype.forEach.call(list, fn);
-const fmt = (n) => (n || 0).toLocaleString('ko-KR');
-const pad2 = (n) => (n < 10 ? '0' : '') + n;
+// 서류마다 같은 도우미 — 알림 · 복사 · 내려받기 포함 (js/docs/doc-tools.js, 이 스크립트보다 먼저 일반 스크립트로 불림)
+const { each, fmt, pad2, el, setCE, toast, copyImage, copyText, downloadBlob } = window.DocTools;
 const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
-const el = (tag, cls, txt) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (txt != null) e.textContent = txt;
-  return e;
-};
 const setText = (k, v) => { const e = sheet.querySelector(`[data-k="${k}"]`); if (e) e.textContent = v; };
 const getText = (k) => { const e = sheet.querySelector(`[data-k="${k}"]`); return e ? clean(e.textContent) : ''; };
 const field = (tr, f) => { const e = tr.querySelector(`[data-f="${f}"]`); return e ? clean(e.textContent) : ''; };
@@ -857,7 +797,6 @@ function foldMeet(tr) {
   td.classList.add('folded');
   if (!td.querySelector('.btn-open')) { const b = el('button', 'btn-mini btn-open', '장례 칸 펼치기'); b.type = 'button'; td.appendChild(b); }
 }
-function setCE(on) { each(sheet.querySelectorAll('[data-edit]'), (e) => { e.contentEditable = on ? 'true' : 'false'; }); }
 /* 전화번호 칸: 보기에서만 번호마다 한 덩어리(.tel1)로 묶어 번호 사이에서만 줄이 바뀌게 — 크롬은 하이픈 뒤에서도 끊는다.
    그 덩어리는 누르면 전화가 걸리는 링크(사장님 2026-10-21 저녁). 편집 · 저장은 글자 그대로 (최종 검토 I4) */
 const TEL = /(\d{2,4}-\d{3,4}-\d{4})/;
@@ -1412,35 +1351,6 @@ sheet.addEventListener('focusout', (e) => {
 });
 sheet.addEventListener('mousedown', (e) => { if (e.target.closest?.('.staff-pick')) e.preventDefault(); });
 
-/* ---------- 공용: 토스트 / 복사 / 다운로드 ---------- */
-const toastEl = document.getElementById('toast');
-let toastT;
-function toast(msg, ms) {
-  toastEl.textContent = msg; toastEl.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, ms || 3200);
-}
-/* 사진을 클립보드에 넣는다 — PC 카카오톡 대화창에서 Ctrl+V 로 바로 붙는다 */
-function copyImage(blob) {
-  if (!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)) return Promise.resolve(false);
-  return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => true, () => false);
-}
-function copyFallback(text) {
-  const ta = el('textarea'); ta.value = text;
-  ta.style.position = 'fixed'; ta.style.top = '-9999px';
-  body.appendChild(ta); ta.focus(); ta.select();
-  try { document.execCommand('copy'); } catch { window.prompt('아래 내용을 복사하세요', text); }
-  body.removeChild(ta);
-}
-function copyText(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(() => copyFallback(text));
-  copyFallback(text); return Promise.resolve();
-}
-function downloadBlob(blob, name) {
-  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name;
-  body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-}
-
 /* ---------- 직원 사진(PNG) = 휴대폰 카드 묶음 한 장 (2026-10-24 검토 반영, 설계 2절) ----------
    화면 밖 .shot-cards(540px)에 카드를 새로 그려(js/docs/cards.js) html2canvas 로 2배(1080px)로 찍는다 — 표 사진은 휴대폰에서
    글자가 작아 확대해야 읽혔다. 상호 · QR · 인장은 넣지 않는다. 맨 위에 제목 · 순번 · 전달 메모 · 보냄 표시, 맨 아래 두 줄(STAFF_NOTE · STAFF_LIKE).
@@ -1485,12 +1395,12 @@ function shoot(box) {
   return html2canvas(box, { backgroundColor: '#F7F2E9', scale: 2, useCORS: true, logging: false, windowWidth: SHOT_W, width: SHOT_W })
     .then((canvas) => new Promise((res) => canvas.toBlob((b) => res(b), 'image/png'))).catch(() => null);
 }
-async function renderPages(stamp) {
+async function renderPage(stamp) {
   await (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve());
   const box = buildCards(stamp);
   try {
     const blob = await shoot(box);
-    return blob ? [{ blob, name: `${fileBase()}.png` }] : [];
+    return blob ? { blob, name: `${fileBase()}.png` } : null;
   } finally { box.remove(); }
 }
 
@@ -1527,20 +1437,19 @@ document.getElementById('btn-send').addEventListener('click', function () {
   const stamp = stampText(sentCount() + 1, new Date());
   // 나간 뒤 — 줄마다 그때 내용의 지문을 남기고(stampSent) 차수를 올려 저장 한 번(setSent), 화면의 '바뀜' · '새 일' 은 바로 지운다 (12-06 ⑤)
   const bump = () => { stampSent(); setSent(sentCount() + 1); recalc(); };
-  renderPages(stamp).then((pages) => {
-    const files = pages.map((p) => new File([p.blob], p.name, { type: 'image/png' }));
+  renderPage(stamp).then((page) => {
+    const files = page ? [new File([page.blob], page.name, { type: 'image/png' })] : [];
     function fallback() {
-      if (!pages.length) { copyText(buildText()); toast('요약 문구를 복사했습니다. 이미지가 필요하면 ‘인쇄 · PDF’를 이용하세요.'); return done(); }
-      pages.forEach((p) => downloadBlob(p.blob, p.name));
-      copyImage(pages[0].blob).then((ok) => {
-        const many = pages.length > 1 ? ` (사진 ${pages.length}장 — 첫 장만 복사됨, 모두 다운로드 폴더에)` : ` (다운로드 폴더에도 ${pages[0].name} 저장됨)`;
-        if (ok) toast('일정표 사진을 복사했습니다. 직원 단톡방 대화창에서 Ctrl+V 로 붙여넣으세요.' + many, 8000);
-        else { copyText(buildText()); toast(`사진 ${pages.length}장을 저장하고 요약 문구를 복사했습니다. 카톡으로 단톡방에 보내세요.`); }
+      if (!page) { copyText(buildText()); toast('요약 문구를 복사했습니다. 이미지가 필요하면 ‘인쇄 · PDF’를 이용하세요.'); return done(); }
+      downloadBlob(page.blob, page.name);
+      copyImage(page.blob).then((ok) => {
+        if (ok) toast(`일정표 사진을 복사했습니다. 직원 단톡방 대화창에서 Ctrl+V 로 붙여넣으세요. (다운로드 폴더에도 ${page.name} 저장됨)`, 8000);
+        else { copyText(buildText()); toast('사진 1장을 저장하고 요약 문구를 복사했습니다. 카톡으로 단톡방에 보내세요.'); }
         bump();
         done();
       });
     }
-    // 휴대폰: 공유창(카톡 단톡방 고르기)으로 사진(장마다)을 넘긴다. PC 공유 창에는 카카오톡 PC 가 안 나와서 쓰지 않는다
+    // 휴대폰: 공유창(카톡 단톡방 고르기)으로 사진을 넘긴다. PC 공유 창에는 카카오톡 PC 가 안 나와서 쓰지 않는다
     if (files.length && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files })) {
       navigator.share({ files, title, text }).then(() => { bump(); done(); }, (e) => {
         if (e && e.name === 'AbortError') return done();
@@ -1557,12 +1466,11 @@ document.getElementById('btn-save-file').addEventListener('click', function () {
   const btn = this, old = btn.textContent;
   btn.disabled = true; btn.textContent = '저장 중…';
   setEditing(false);
-  renderPages(stampText(sentCount(), new Date())).then((pages) => {   // 파일로 저장은 시각만 찍고 차수는 그대로
+  renderPage(stampText(sentCount(), new Date())).then((page) => {   // 파일로 저장은 시각만 찍고 차수는 그대로
     btn.disabled = false; btn.textContent = old;
-    if (!pages.length) return toast('저장에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
-    pages.forEach((p) => downloadBlob(p.blob, p.name));
-    toast(pages.length > 1 ? `사진 ${pages.length}장으로 저장했습니다 (${pages[0].name} …). 다운로드 폴더에서 확인하세요.`
-      : `${pages[0].name} 으로 저장했습니다. (다운로드 폴더에서 확인하세요)`);
+    if (!page) return toast('저장에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+    downloadBlob(page.blob, page.name);
+    toast(`${page.name} 으로 저장했습니다. (다운로드 폴더에서 확인하세요)`);
   });
 });
 
@@ -1583,10 +1491,9 @@ const FRESH = sheet.innerHTML;
 window.FoodbellDoc = {
   kind: 'daily-schedule',
   serialize,
+  toast,   // 알림 — 공통 부품도 이것으로 같은 #toast 에 띄운다
   load(html) {
     sheet.innerHTML = html;
-    // 지도 링크 칸(map)은 2026-10-30 뺐다(사장님 — 장소 글자가 이미 지도를 연다). 그 전에 저장된 일정표에 남은 칸은 지운다
-    each(sheet.querySelectorAll('[data-f="map"]'), (n) => n.remove());
     recalc();
     if (body.classList.contains('editing')) { addControls(); setCE(true); }   /* 편집 중에 다른 기기 고침이 와도 고칠 수 있게 */
     else { telsWrapped(); placesLinked(); }
@@ -1652,7 +1559,7 @@ fillFresh();
 // 인터넷이 없어도 한 번 열어 본 목록 · 서류가 열리게 (sw.js)
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 </script>
-<script type="module" src="js/docs/doc-page.js?v=24"></script>
+<script type="module" src="js/docs/doc-page.js?v=27"></script>
 <script src="js/app-back.js?v=2"></script>
 </body>
 </html>
