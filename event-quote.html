@@ -51,85 +51,28 @@ body{
 }
 @media (min-width:700px){ body{padding:44px 24px 64px} }
 
-/* ---------- 문서면 ---------- */
-.sheet{
-  max-width:880px; margin:0 auto; background:var(--paper);
-  border:1px solid var(--line); border-top:3px solid var(--seal);
-  box-shadow:0 1px 2px rgba(20,12,6,.05), 0 18px 44px -20px rgba(20,12,6,.28);
-  padding:clamp(26px,5vw,58px);
-}
-
 /* ---------- 표제 ---------- */
-.masthead{display:flex; flex-wrap:wrap; gap:24px; justify-content:space-between; align-items:flex-start}
-.brand{display:flex; flex-direction:column; gap:6px}
-.brand-perhead{font-size:14.5px; font-weight:var(--w-medium); color:var(--ink-soft)}
-.brand-perhead .lab{color:var(--ink-mute); margin-right:3px}
-.brand-perhead:has([data-k="perhead"]:empty) .won{display:none}
 body:not(.editing) .brand-perhead:has([data-k="perhead"]:empty){display:none}   /* 금액이 비면 '1인당' 글자도 — 사진 · 인쇄에 '1인당' 만 남았다 (2026-10-28) */
-.brand-name{font-family:var(--serif); font-weight:var(--w-bold); font-size:32px; letter-spacing:.04em; color:var(--seal); line-height:1.2; margin:0}
-.brand-tag{font-size:15px; font-weight:var(--w-medium); color:var(--ink-mute); letter-spacing:.02em}
 .brand-tel{display:inline-flex; align-items:center; min-height:44px; font-family:var(--serif); font-weight:var(--w-bold); font-size:19px; color:var(--seal); letter-spacing:.02em; text-decoration:none; font-variant-numeric:tabular-nums}
 .brand-tel:hover{color:var(--seal-light)}
 
-.doc-meta{display:flex; align-items:flex-start; gap:18px}
 .doc-title{font-family:var(--serif); font-weight:var(--w-bold); font-size:24px; letter-spacing:.42em; color:var(--ink); margin:0 0 10px; text-indent:.42em}
 .meta-list{display:grid; grid-template-columns:auto auto; gap:3px 12px; font-size:14.5px; line-height:1.6; margin:0}
-.seal{flex:none; width:64px; height:64px; transform:rotate(-4deg)}
-
-/* ---------- 구분선 ---------- */
-.rule-double{border:0; height:4px; border-top:2px solid var(--seal); border-bottom:1px solid var(--line-strong); margin:22px 0 30px}
 
 /* ---------- 섹션 제목 ---------- */
-.sec-head{display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; margin:0 0 14px}
 .sec-head .hanja{font-size:13.5px; font-weight:var(--w-medium); color:var(--gold-deep); letter-spacing:.14em; font-family:var(--serif); white-space:nowrap}
-section + section{margin-top:34px}
-
-/* ---------- 행사 개요 ---------- */
-.brief-row dt{padding:11px 14px; background:var(--band2); font-size:14.5px; font-weight:var(--w-medium); color:var(--ink-soft); letter-spacing:.06em; border-right:1px solid var(--line); display:flex; align-items:center}
-.brief-row dd{margin:0; padding:11px 15px; font-size:16.5px; color:var(--ink); display:flex; align-items:center; flex-wrap:wrap; gap:5px}
 
 /* ---------- 견적 표 ---------- */
 .qwrap{border:1px solid var(--line-strong); overflow-x:auto}
-table.quote{width:100%; border-collapse:collapse; font-size:15.5px}
-table.quote thead th{
-  background:var(--band2); font-family:var(--serif); font-weight:var(--w-bold); font-size:14.5px;
-  color:var(--ink); letter-spacing:.08em; padding:11px 12px; text-align:left;
-  border-bottom:1px solid var(--line-strong); white-space:nowrap;
-}
-table.quote thead th.n{text-align:right}
-.grouprow th{
-  background:var(--band); font-family:var(--serif); font-weight:var(--w-bold); font-size:15px;
-  color:var(--seal-dark); letter-spacing:.04em; padding:10px 12px; text-align:left;
-  border-top:1px solid var(--line-strong); border-bottom:1px solid var(--line);
-}
-table.quote td{padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top}
-table.quote td.n{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
-td.item-detail{color:var(--ink-soft); font-weight:var(--w-medium); font-size:15px; line-height:1.65}
-table.quote td.n[data-label="수량"]{width:1%}
 
 /* ---------- 합계 ---------- */
 .totals{display:flex; flex-wrap:wrap; align-items:flex-end; gap:18px; margin-top:22px}
 .sum{min-width:min(300px, 100%); width:min(360px, 100%); margin-left:auto}
-.sum-row{display:flex; justify-content:space-between; gap:16px; padding:8px 0; font-size:15.5px; font-weight:var(--w-medium); color:var(--ink-soft); border-bottom:1px solid var(--line)}
-.sum-row--input .v{font-family:var(--serif); font-weight:var(--w-bold); font-size:18px}
-.sum-row--input .v:has([data-k="supply"]:empty) .won{display:none}
-.sum-total{
-  display:flex; justify-content:space-between; align-items:baseline; gap:16px;
-  margin-top:12px; padding:13px 16px; background:var(--seal); color:var(--paper);
-}
 .sum-total .lab{font-family:var(--serif); font-weight:var(--w-bold); font-size:16px; letter-spacing:.22em}
 .sum-total .val{font-family:var(--serif); font-weight:var(--w-bold); font-size:27px; font-variant-numeric:tabular-nums}
 /* 큰 금액: 이름(합계금액)은 쪼개지 않고, 금액·원은 한 덩어리 — 자리가 모자라면 금액이 다음 줄 오른쪽으로 내려간다 */
-@media (max-width:420px){ .sum-total{padding-left:13px; padding-right:13px} .sum-total .val{font-size:23px} }
+@media (max-width:420px){ .sum-total .val{font-size:23px} }
 .sum-note{margin:9px 0 0; font-size:14px; font-weight:var(--w-medium); color:var(--ink-mute); line-height:1.55; word-break:keep-all; overflow-wrap:anywhere}
-/* 공급자 이름 + 도장 (합계 왼쪽, 좁은 화면에서는 합계 아래) */
-.issuer{font-family:var(--serif); color:var(--ink); line-height:1.6; padding:18px 0 20px 2px}
-.issuer .biz{font-weight:var(--w-bold); font-size:17px; letter-spacing:.04em; margin-right:10px}
-.issuer .rep{font-size:15.5px; font-weight:var(--w-medium); color:var(--ink-soft); white-space:nowrap}
-.issuer .in{position:relative; display:inline-block; margin-left:8px; color:var(--ink-mute)}
-.issuer .stamp{position:absolute; left:50%; top:50%; width:58px; height:58px; margin:-29px 0 0 -29px; transform:rotate(-3deg); pointer-events:none}
-@media (max-width:620px){ .issuer{order:1} }
-@media (max-width:359px){ .issuer .rep{display:block; margin-top:20px} }   /* 아주 좁은 폰: '대표 …(인)' 줄을 아래로 띄운다 — 도장이 윗줄 상호 글자를 덮지 않게 */
 body.editing [data-k="supply"]{min-width:5em; display:inline-block; text-align:right}
 body.editing [data-k="supply"]:empty::before{content:"금액 입력"; color:var(--ink-mute); font-size:.82em; font-weight:var(--w-normal)}
 body.editing [data-k="perhead"]{min-width:3.5em; display:inline-block}
@@ -137,7 +80,6 @@ body.editing [data-k="perhead"]:empty::before{content:"금액 입력"; color:var
 
 /* ---------- 맺음 ---------- */
 .closing{margin-top:36px; padding-top:24px; border-top:2px solid var(--seal); text-align:center}
-.closing .sign{margin-top:18px; font-family:var(--serif); font-weight:var(--w-bold); font-size:19px; letter-spacing:.08em; color:var(--ink)}
 .closing .tel{display:inline-flex; align-items:center; min-height:44px; margin-top:8px; font-family:var(--serif); font-weight:var(--w-bold); font-size:22px; color:var(--seal); text-decoration:none; font-variant-numeric:tabular-nums}
 
 /* ---------- 편집 표시 ---------- */
@@ -159,36 +101,23 @@ body.editing td[data-edit]:empty::before{content:"입력"; color:var(--ink-mute)
 .btn-mini:hover{border-color:var(--seal); color:var(--seal); background:#fff}
 tr.addrow td{padding:6px 12px; border-bottom:1px solid var(--line); background:rgba(176,141,87,.06)}
 .grouprow th{position:relative}
-.grouprow .btn-del{position:absolute; right:8px; top:50%; transform:translateY(-50%)}
-.addgroup{margin-top:10px; text-align:right}
 body:not(.editing) .rowctl,
 body:not(.editing) tr.addrow,
 body:not(.editing) .addgroup,
 body:not(.editing) .grouprow .btn-del{display:none !important}
-
-/* ---------- 도구막대 ---------- */
-.toolbar button{
-  font-family:var(--sans); font-size:13.5px; font-weight:var(--w-medium); color:var(--ink-soft);
-  background:transparent; border:1px solid transparent; padding:6px 11px; cursor:pointer;
-}
 
 /* ---------- 휴대폰: 도구 버튼은 화면 아래 고정, 편집 칸은 손가락 크기 ----------
    사장님이 쓰는 화면이라 아래 전화·문자 막대 대신 도구 버튼을 둔다 (2026-10-01 사용자 결정).
    위에 고정하면 안내문 첫 줄을 가리고, 좁은 칸에서 버튼 글자가 쪼개졌다. */
 @media (max-width:699px){
   body{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
-  .doc-meta{gap:10px}
 }
-@media (max-width:359px){ .seal{width:48px; height:48px} }   /* 아주 좁은 폰: 문서번호 자리를 만든다 */
 
 /* ---------- 좁은 화면 표 재구성 ---------- */
 @media (max-width:620px){
   .qwrap{overflow-x:visible}
-  table.quote thead{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
   table.quote tr.item{display:grid; grid-template-columns:1fr auto; padding:11px 12px; border-bottom:1px solid var(--line)}
   table.quote tr.item td{border:0; padding:0}
-  td.item-detail{grid-column:1 / -1; margin-top:3px}
-  table.quote tr.item td.n{grid-column:2; align-self:start; text-align:right; font-size:14.5px; color:var(--ink-soft)}
   .doc-title{letter-spacing:.3em; text-indent:.3em}
   .sum{max-width:none}
 }
@@ -204,7 +133,6 @@ body:not(.editing) .grouprow .btn-del{display:none !important}
   .brand{gap:1px}
   .brand-name{font-size:24px}
   .brand-tag{font-size:13px}
-  .brand-perhead{font-size:12px}
   .doc-title{font-size:18px; margin-bottom:4px}
   .meta-list{font-size:14px}
   .seal{width:44px; height:44px}
@@ -228,7 +156,7 @@ body:not(.editing) .grouprow .btn-del{display:none !important}
   .closing .tel{margin-top:3px; font-size:18px}
 }
 </style>
-<link rel="stylesheet" href="css/docs.css?v=7">
+<link rel="stylesheet" href="css/docs.css?v=8">
 </head>
 <body>
 <p class="hint"><b>안내</b><strong>편집</strong>으로 고객·행사·품목·공급가액을 채운 뒤, <strong>파일로 저장</strong>을 누르면 완성된 견적서를 기록용 이미지로 컴퓨터에 남겨둘 수 있고, <strong>고객에게 보내기</strong> 를 누르면 문자·카톡으로 바로 보낼 수 있습니다. <strong>인쇄 · PDF</strong>, <strong>복사</strong>(요약 문구)도 됩니다. 고치는 대로 저절로 저장되고, 휴대폰·PC 어디서 열어도 같은 견적서가 보입니다. 새 손님은 <strong>목록</strong>에서 <strong>새 견적서</strong>를 누르세요.</p>
@@ -346,7 +274,7 @@ body:not(.editing) .grouprow .btn-del{display:none !important}
   </div>
 </article>
 
-<script src="js/docs/doc-tools.js?v=2"></script>
+<script src="js/docs/doc-tools.js?v=3"></script>
 <script>
 (function () {
   "use strict";

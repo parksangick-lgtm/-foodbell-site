@@ -276,7 +276,7 @@
         // 항목 추가 행
         if (!g.querySelector("tr.addrow")) {
           var ar = el("tr", "addrow");
-          var td = el("td"); td.colSpan = 3;
+          var td = el("td"); td.colSpan = cfg.cols;
           var ab = el("button", "btn-mini", "항목 추가"); ab.type = "button";
           td.appendChild(ab); ar.appendChild(td); g.appendChild(ar);
         }
