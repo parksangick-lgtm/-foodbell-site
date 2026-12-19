@@ -245,7 +245,7 @@ def claude_tools():
     uvx = [mcp_name(l) for l in lines if ' uvx ' in f' {l} ' and not l.rstrip().endswith(' Connected')]
     if uvx and not uv_certs_set() and (why := uv_cert_problem()):
         state = '문제'
-        detail += (f' · {", ".join(uvx)} 은 uvx 로 켜는데 이 PC 는 백신 등이 보안 연결을 다시 서명함({why[:40]}) — uvx 가 못 받아 안 켜짐.'
+        detail += (f' · {", ".join(uvx)}: uvx 로 켜는데 이 PC 는 백신 등이 보안 연결을 다시 서명함({why[:40]}) — uvx 가 못 받아 안 켜짐.'
                    ' 사장님 허락 뒤 사용자 환경 변수 UV_SYSTEM_CERTS=true')
     row('클로드', '연결 도구(MCP)', state, detail)
     script = DEV / 'vibe-study' / 'tools' / 'MCP-설치.ps1'
@@ -525,6 +525,72 @@ def shutdowns():
     row('PC', '강제 종료(7일)', *shutdown_row(got[0] if got else None, states))
 
 
+# 휴대폰 원격(claude.exe remote-control)이 돌고 있는 실행 파일이 아직 있나 — 확장이 업데이트되며 옛 판 폴더를 지우면 원격은 살아 있는 듯
+# 보여도 새 대화를 못 띄운다(11-16 집, 12-13 · 12-17 사무실, 기록장 #204). 고르는 무늬는 tools/remote-check.ps1 과 같다. 읽기만 한다.
+REMOTE_PS = ("& { try { $p = @(Get-CimInstance Win32_Process -Filter \"Name='claude.exe'\" -ErrorAction Stop | "
+             "Where-Object { $_.ExecutablePath -and $_.CommandLine -match 'claude(\\.exe)?\\x22?\\s+remote-control(\\s|$)' } | "
+             "ForEach-Object { [pscustomobject]@{exe=$_.ExecutablePath; ok=[bool](Test-Path -LiteralPath $_.ExecutablePath); s=$_.CreationDate.ToString('o')} }); "
+             "[pscustomobject]@{procs=$p} } catch { [pscustomobject]@{err=$_.Exception.Message} } }")
+
+
+def remote_row(got):
+    """(상태, 설명). got = REMOTE_PS 결과. 못 읽었으면 '확인'(정상으로 보지 않는다)."""
+    if not got or got.get('err'):
+        return '확인', '원격 프로그램을 못 읽음 — 측정 실패' + (f' ({got["err"][:60]})' if got and got.get('err') else '')
+    procs = got.get('procs') or []
+    procs = [procs] if isinstance(procs, dict) else procs
+    if not procs:
+        return '정상', '켜진 휴대폰 원격 없음 (이 PC 에서 원격을 안 쓰면 정상)'
+    ver = lambda p: (m.group(1) if (m := re.search(r'claude-code-(\d+(?:\.\d+)+)', p.get('exe', ''))) else '?')
+    stale = sorted((p for p in procs if not p.get('ok')), key=lambda p: p.get('s', ''))
+    if stale:
+        return '문제', (f'원격 {len(stale)}개가 지워진 판({ver(stale[0])})으로 돎 — {stale[0].get("s", "")[:10]} 에 켠 것. 휴대폰에서 새 대화가 안 열린다:'
+                        ' 원격 창을 닫고 바탕화면 원격조종 아이콘으로 다시 켜기')
+    return '정상', f'{len(procs)}개 · 판 {", ".join(sorted({ver(p) for p in procs}))} · 실행 파일 있음'
+
+
+# 랜선 연결이 끊겼다 붙는 횟수(24시간) — 지금 붙어 있나만 보면 하루 수백 번 끊기는 것을 못 본다(사무실 12-09~14, 975번, 기록장 #205).
+# 시스템 기록 27 번은 기록을 낸 프로그램마다 뜻이 다르다(Kernel-Boot 의 27 은 켜질 때 남는 것) — 이 PC 랜카드 드라이버가 낸 것만 센다.
+# last = 시스템 기록의 가장 새 줄(기록이 멈춰 0 이 나온 것과 가르는 대조). 읽기만 한다.
+LINK_PS = ("& { try { $since = (Get-Date).AddDays(-1); "
+           "$nic = @(Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter=True' -ErrorAction Stop | ForEach-Object { [string]$_.ServiceName } | Where-Object { $_ }); "
+           "$last = (Get-WinEvent -LogName System -MaxEvents 1 -ErrorAction Stop).TimeCreated.ToString('o'); "
+           "$ev = @(Get-WinEvent -FilterHashtable @{LogName='System'; Id=27; StartTime=$since} -ErrorAction SilentlyContinue | Where-Object { $nic -contains $_.ProviderName }); "
+           "$pr = @(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-NetworkProfile/Operational'; Id=10001; StartTime=$since} -ErrorAction SilentlyContinue).Count; "
+           "[pscustomobject]@{nic=$nic; drops=$ev.Count; by=@($ev | Group-Object ProviderName | ForEach-Object { $_.Name }); prof=$pr; last=$last} "
+           "} catch { [pscustomobject]@{err=$_.Exception.Message} } }")
+LINK_LIMIT = 5   # 하루 이보다 많이 끊기면 '문제'
+
+
+def link_row(got, now):
+    """(상태, 설명). got = LINK_PS 결과, now = 지금(시간대 있음)."""
+    if not got or got.get('err') or not got.get('last'):
+        return '확인', '기록을 못 읽음 — 측정 실패' + (f' ({got["err"][:60]})' if got and got.get('err') else '')
+    if now - datetime.datetime.fromisoformat(got['last']) > datetime.timedelta(days=1):
+        return '확인', f'시스템 기록의 마지막 줄이 {got["last"][:16]} — 기록이 멈춘 듯해 0 을 믿을 수 없음'
+    nic = got.get('nic') or []
+    nic = [nic] if isinstance(nic, str) else nic
+    if not nic:
+        return '확인', '랜카드를 못 찾음 — 측정 실패'
+    drops, prof = int(got.get('drops') or 0), int(got.get('prof') or 0)
+    by = got.get('by') or []
+    by = ', '.join([by] if isinstance(by, str) else by)
+    if drops > LINK_LIMIT:
+        return '문제', f'24시간 {drops}번 끊김({by}) · 망 끊김 알림 {prof}번 — 랜선 · 공유기 구멍 · 랜카드 절전 설정 확인 (휴대폰 원격도 그때마다 끊긴다)'
+    if drops:
+        return '확인', f'24시간 {drops}번 끊김({by}) · 망 끊김 알림 {prof}번'
+    if prof > LINK_LIMIT:
+        return '확인', f'랜선 끊김 0 · 망 끊김 알림 {prof}번 (와이파이가 끊겼을 수 있음)'
+    return '정상', f'24시간 끊김 0 · 망 끊김 알림 {prof}번 (랜카드 {", ".join(nic)})'
+
+
+def remote_and_link():
+    got = ps_json(REMOTE_PS, timeout=90)
+    row('클로드', '휴대폰 원격 실행 파일', *remote_row(got[0] if got else None))
+    got = ps_json(LINK_PS, timeout=120)
+    row('PC', '랜선 끊김(24시간)', *link_row(got[0] if got else None, datetime.datetime.now(datetime.timezone.utc)))
+
+
 def office():
     state = Path(os.environ.get('LOCALAPPDATA', '')) / 'foodbell-sije' / 'state-sije-admin.json'
     if not state.exists():
@@ -651,7 +717,7 @@ def main():
     ap.add_argument('--tests', action='store_true', help='시험 전체도 돌린다 (15분쯤)')
     a = ap.parse_args()
     t0 = time.time()
-    steps = [pc_and_repos, claude_setup, claude_tools, python_and_keys, desktop, site, office, shutdowns, rules] + ([tests] if a.tests else [])
+    steps = [pc_and_repos, claude_setup, claude_tools, python_and_keys, desktop, site, office, shutdowns, remote_and_link, rules] + ([tests] if a.tests else [])
     for step in steps:
         try:
             step()

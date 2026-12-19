@@ -216,6 +216,68 @@ def test_mcp_all_connected_is_ok():   # 대조
     assert pc.mcp_row(MCP_LINES) == ('정상', '4/4 연결', [])
 
 
+def test_mcp_not_checked_does_not_read_as_healthy():   # 기록장 #208 — 노트북 12-16, '안 잼' 여덟 중 blender 는 정말 안 켜졌다
+    detail = pc.mcp_row(MCP_NOW)[1]
+    assert '고장이 아니라' not in detail and '되는지 모름' in detail
+
+
+# 기록장 #203: 기호가 아니라 글 자체가 비면 Status 세기도 0 — 다른 세기(설치 기록 파일)와 대 본다.
+def test_installed_plugin_count_reads_file(tmp_path):
+    f = tmp_path / 'installed_plugins.json'
+    f.write_text('{"version": 2, "plugins": {"a@x": [], "b@y": []}}', encoding='utf-8')
+    assert pc.installed_plugin_count(f) == 2
+    assert pc.installed_plugin_count(tmp_path / 'none.json') == 0   # 대조 — 파일이 없으면 0 (그때는 '0개 정상' 이 맞다)
+
+
+# 기록장 #194 (집 PC 12-11): 이름만 찍어 지난 대화 찾기가 멈춘 줄 몰랐다. 경로는 3077 의 Properties[1] 모양 그대로.
+SQ = '\\Device\\HarddiskVolume3\\Users\\u\\.claude\\plugins\\cache\\superpowers-marketplace\\episodic-memory\\1.6.0\\node_modules\\better-sqlite3\\build\\Release\\better_sqlite3.node'
+CHOCO = '\\Device\\HarddiskVolume3\\ProgramData\\chocolatey\\bin\\python3.14.exe'
+OTHER = '\\Device\\HarddiskVolume3\\Users\\u\\tool\\thing.dll'
+
+
+def test_blocked_known_feature_is_problem_and_named():
+    state, detail = pc.blocked_row(3, [SQ, CHOCO, SQ])
+    assert state == '문제' and '지난 대화 찾기' in detail and '영향 없음' in detail
+    assert detail.count('better_sqlite3.node') == 1   # 같은 것은 한 번만
+
+
+def test_blocked_harmless_or_unknown_stays_check_with_full_path():   # 대조
+    state, detail = pc.blocked_row(2, [CHOCO, OTHER])
+    assert state == '확인' and OTHER in detail
+    assert pc.blocked_row(0, []) == ('정상', '0건')
+
+
+# 기록장 #204: 사무실 12-13 · 12-17 — 원격이 지워진 판 폴더로 돌고 있었는데 점검은 문제 0.
+def test_remote_from_deleted_folder_is_problem():
+    exe = 'C:\\Users\\u\\.vscode\\extensions\\anthropic.claude-code-2.1.335-win32-x64\\resources\\native-binary\\claude.exe'
+    state, detail = pc.remote_row({'procs': [{'exe': exe, 'ok': False, 's': '2026-12-04T19:20:00+09:00'}]})
+    assert state == '문제' and '2.1.335' in detail and '2026-12-04' in detail
+
+
+def test_remote_ok_none_or_unreadable():   # 대조 — 한 개면 목록이 아니라 dict 로 올 수 있다 · 못 읽음은 정상이 아니다
+    exe = 'C:\\x\\anthropic.claude-code-2.1.348-win32-x64\\claude.exe'
+    assert pc.remote_row({'procs': {'exe': exe, 'ok': True, 's': ''}})[0] == '정상'
+    assert pc.remote_row({'procs': []})[0] == '정상'
+    assert pc.remote_row(None)[0] == '확인' and pc.remote_row({'err': 'x'})[0] == '확인'
+
+
+# 기록장 #205: 사무실 12-09~14 랜선이 975번 끊겼는데 '지금 붙어 있나' 만 봐서 못 봤다.
+NOW_UTC = datetime.datetime(2026, 12, 14, 4, 30, tzinfo=datetime.timezone.utc)
+
+
+def test_link_flapping_is_problem():
+    got = {'nic': ['e1dexpress'], 'drops': 86, 'by': 'e1dexpress', 'prof': 72, 'last': '2026-12-14T04:29:00+00:00'}
+    state, detail = pc.link_row(got, NOW_UTC)
+    assert state == '문제' and '86번' in detail
+
+
+def test_link_quiet_is_ok_but_stale_log_is_not():   # 대조 — 기록이 멈춰서 나온 0 은 믿지 않는다
+    got = {'nic': 'e1dexpress', 'drops': 0, 'by': [], 'prof': 0, 'last': '2026-12-14T04:00:00+00:00'}
+    assert pc.link_row(got, NOW_UTC)[0] == '정상'
+    assert pc.link_row(dict(got, last='2026-12-10T04:00:00+00:00'), NOW_UTC)[0] == '확인'
+    assert pc.link_row({'err': 'x'}, NOW_UTC)[0] == '확인'
+
+
 # 기록장 #175: '푸드벨 폴더 15개' 가 정상이었는데 14개 + 상관없는 것 하나, 전자명함이 빠져 있었다.
 ICONS = ['푸드벨 시작', '푸드벨 저장', '푸드벨 전자명함']
 
