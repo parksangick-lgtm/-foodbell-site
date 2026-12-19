@@ -339,11 +339,11 @@ def blocked_row(n, paths):
         if key in seen:
             continue
         seen.add(key)
-        hurt |= bool(hit and hit[2]) or not hit
+        hurt |= bool(hit and hit[2])
         name = re.split(r'[\\/]', p)[-1]
         parts.append(f'{name}: {hit[1]}' if hit else p)
     more = f' 등 {len(parts)}종' if len(parts) > 5 else ''
-    return ('문제' if any(k[2] and k[1] in seen for k in KNOWN_BLOCKED) else '확인'), f'{n}건 · ' + ' / '.join(parts[:5]) + more
+    return ('문제' if hurt else '확인'), f'{n}건 · ' + ' / '.join(parts[:5]) + more
 
 
 def python_and_keys():
@@ -373,11 +373,7 @@ def python_and_keys():
         why = '기록이 꺼져 있음' if ci.get('off') else f'기록을 못 읽음 ({str(ci["err"])[:80]})'
         row('파이썬', '막힌 기록(코드 무결성 3077, 7일)', '확인' if sac == 1 else '정상', why + ('' if sac == 1 else ' — 스마트 앱 컨트롤이 꺼져 있어 지금은 상관없음'))
     else:
-        names = list(dict.fromkeys(ci['files']))   # 같은 파일은 한 번만, 최근 것부터
-        detail = f'{ci["n"]}건'
-        if ci['n']:
-            detail += f' · {", ".join(names[:5])}' + (f' 등 {len(names)}종' if len(names) > 5 else '') if names else ' · 파일 이름을 못 읽음'
-        row('파이썬', '막힌 기록(코드 무결성 3077, 7일)', '확인' if ci['n'] else '정상', detail)
+        row('파이썬', '막힌 기록(코드 무결성 3077, 7일)', *blocked_row(ci['n'], list(dict.fromkeys(ci['files']))))   # 같은 파일은 한 번만, 최근 것부터
     keys = {KEYS / 'sije-admin.json': '실제 저장소 도구', KEYS / 'sije-test-admin.json': '서류 시험',
             KEYS / 'sije-calendar.txt': '캘린더 맞추기', HOME / '.config' / 'gws' / 'client_secret.json': 'gws',
             HOME / '.llm-council' / 'gemini-key.txt': '카운슬'}
