@@ -169,8 +169,38 @@ def mcp_row(lines):
     detail = f'{len(lines) - len(bad) - len(unchecked)}/{len(lines)} 연결' + (f' · 안 됨: {", ".join(bad)}' if bad else '')
     if unchecked:
         why = sorted({m.group(1) for l in unchecked if (m := re.search(r'Not checked \((.+?)\)', l))})
-        detail += f' · 안 잼 {len(unchecked)}개: {", ".join(mcp_name(l) for l in unchecked)} (까닭: {"; ".join(why) or "표시 없음"} — 고장이 아니라 재지 않은 것)'
+        # '안 잼' 은 통과가 아니다 — 노트북 12-16 에 여덟 개 중 하나(blender)는 정말 안 켜졌다 (기록장 #208)
+        detail += (f' · 안 잼 {len(unchecked)}개: {", ".join(mcp_name(l) for l in unchecked)} (까닭: {"; ".join(why) or "표시 없음"}'
+                   ' — 되는지 모름: 이 대화에서 그 도구가 붙었는지 직접 볼 것)')
     return ('확인' if bad or unchecked or not lines else '정상'), detail, bad
+
+
+def uv_cert_problem(timeout=15):
+    """uvx 는 윈도우 인증서 창고를 안 보고 제 목록만 쓴다 — 보안 연결을 다시 서명하는 백신(노트북의 Avast)이면 받기가 UnknownIssuer 로 죽는다.
+    같은 처지를 흉내 낸다: 파이썬의 certifi 목록만으로 github.com 에 붙어 본다. 실패 글 · None(문제 없음) · '' (재지 못함) (기록장 #208)."""
+    try:
+        import certifi
+        import socket
+        ctx = ssl.create_default_context(cafile=certifi.where())
+        with socket.create_connection(('github.com', 443), timeout=timeout) as s, ctx.wrap_socket(s, server_hostname='github.com'):
+            return None
+    except ssl.SSLCertVerificationError as e:
+        return e.verify_message or str(e)
+    except Exception:
+        return ''
+
+
+def uv_certs_set():
+    if os.environ.get('UV_SYSTEM_CERTS') or os.environ.get('UV_NATIVE_TLS'):
+        return True
+    for n in ('UV_SYSTEM_CERTS', 'UV_NATIVE_TLS'):   # 방금 넣은 사용자 환경 변수는 이미 켜진 프로그램에 안 보인다 — 레지스트리도 본다
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as k:
+                if winreg.QueryValueEx(k, n)[0]:
+                    return True
+        except OSError:
+            pass
+    return False
 
 
 def plugin_blocks(out):
@@ -181,6 +211,14 @@ def plugin_blocks(out):
         status, error = (re.search(rf'{k}: (.+)', b) for k in ('Status', 'Error'))
         found.append((b.split()[0], status.group(1).strip() if status else '', error.group(1).strip() if error else ''))
     return found
+
+
+def installed_plugin_count(path=CLAUDE / 'plugins' / 'installed_plugins.json'):
+    """플러그인 목록을 따로 세는 길 — claude 가 아니라 설치 기록 파일로. 못 읽으면 0."""
+    try:
+        return len(json.loads(Path(path).read_text(encoding='utf-8')).get('plugins') or {})
+    except (OSError, ValueError, AttributeError):
+        return 0
 
 
 def sac_state():
@@ -204,6 +242,11 @@ def claude_tools():
     state, detail, bad = mcp_row(lines)
     if bad and ('uv_spawn' in out + err or sac_state() == 1):   # 집 PC 10-30: 서명 없는 exe 를 스마트 앱 컨트롤이 막자 uv_spawn 오류로 보였다 (기록장 #101)
         detail += ' (uv_spawn 오류면 스마트 앱 컨트롤이 그 실행 파일을 막은 것일 수 있음 — 파워셸 Start-Process 로 그 exe 를 켜 보면 윈도우 문구가 나옴)'
+    uvx = [mcp_name(l) for l in lines if ' uvx ' in f' {l} ' and not l.rstrip().endswith(' Connected')]
+    if uvx and not uv_certs_set() and (why := uv_cert_problem()):
+        state = '문제'
+        detail += (f' · {", ".join(uvx)} 은 uvx 로 켜는데 이 PC 는 백신 등이 보안 연결을 다시 서명함({why[:40]}) — uvx 가 못 받아 안 켜짐.'
+                   ' 사장님 허락 뒤 사용자 환경 변수 UV_SYSTEM_CERTS=true')
     row('클로드', '연결 도구(MCP)', state, detail)
     script = DEV / 'vibe-study' / 'tools' / 'MCP-설치.ps1'
     if script.exists():
@@ -225,6 +268,9 @@ def claude_tools():
     seen = out.count('Status:')   # 읽은 수와 따로 센 수 — 기호가 또 바뀌면 '0개 정상' 대신 '문제' 로 (기록장 #203)
     if seen != len(plugins):
         row('클로드', '플러그인', '문제', f'목록을 못 읽음 — Status 줄 {seen}개인데 읽은 플러그인 {len(plugins)}개 (claude plugin list 모양이 바뀐 듯)')
+        return
+    if not plugins and (listed := installed_plugin_count()):   # 0개는 '정상' 이 아니라 다른 세기와 대 본다 (기록장 #203)
+        row('클로드', '플러그인', '문제', f'목록을 못 읽음 — 읽은 플러그인 0개인데 installed_plugins.json 에는 {listed}개 (claude plugin list 가 빈 글을 냄)')
         return
     row('클로드', '플러그인', '문제' if failed else '정상',
         f'켜짐 {sum("enabled" in s or "loaded" in s for s in states)} · 꺼짐 {sum("disabled" in s for s in states)}'
@@ -249,12 +295,12 @@ except Exception as e:
 print(f'{pyd.name} 직접 열기는 됨 — 다른 원인')
 '''
 
-# 스마트 앱 컨트롤이 막은 기록(코드 무결성 3077) — 건수와 막힌 파일 이름. 읽기만 한다 (기록장 #76 · #82).
-# 3077 의 두 번째 칸(Properties[1])이 막힌 파일 경로다(알림 글의 %2).
+# 스마트 앱 컨트롤이 막은 기록(코드 무결성 3077) — 건수와 막힌 파일 경로. 읽기만 한다 (기록장 #76 · #82).
+# 3077 의 두 번째 칸(Properties[1])이 막힌 파일 경로다(알림 글의 %2). 이름만 찍으면 무엇이 멈추는지 모른다 — 경로째 받는다 (기록장 #194).
 CI_PS = ("& { $log = 'Microsoft-Windows-CodeIntegrity/Operational'; try { "
          "if (-not (Get-WinEvent -ListLog $log -ErrorAction Stop).IsEnabled) { return [pscustomobject]@{off=$true} }; "
          "$e = @(Get-WinEvent -FilterHashtable @{LogName=$log; Id=%d; StartTime=(Get-Date).AddDays(-%d)} -ErrorAction Stop); "
-         "[pscustomobject]@{n=$e.Count; files=@($e | Select-Object -First 50 | ForEach-Object { [IO.Path]::GetFileName([string]$_.Properties[1].Value) })} "
+         "[pscustomobject]@{n=$e.Count; files=@($e | Select-Object -First 50 | ForEach-Object { [string]$_.Properties[1].Value })} "
          "} catch { if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { [pscustomobject]@{n=0; files=@()} } "
          "else { [pscustomobject]@{err=$_.Exception.Message} } } }")
 
@@ -268,6 +314,36 @@ def blocked_files(event_id=3077, days=7):
     files = r.get('files') or []
     r['files'] = [files] if isinstance(files, str) else [f for f in files if f]
     return r
+
+
+# 막힌 파일 경로 → 그 때문에 안 되는 것. (무늬, 설명, 영향 있음) — 집 PC 12-11: better_sqlite3.node 가 '확인' 한 줄에 묻혀
+# 지난 대화 찾기가 안 되는 줄 몰랐다 (기록장 #194). 모르는 파일은 경로째 보여 준다.
+KNOWN_BLOCKED = [
+    (r'episodic-memory.*better_sqlite3\.node$', '지난 대화 찾기(episodic-memory 플러그인)가 안 됨', True),
+    (r'[\\/]chocolatey[\\/]bin[\\/]python[^\\/]*\.exe$', '쓰지 않는 파이썬 사본(chocolatey) — 영향 없음', False),
+    (r'software_reporter_tool\.exe$', '크롬 정리 도구 — 영향 없음', False),
+]
+
+
+def blocked_row(n, paths):
+    """(상태, 설명). paths = 막힌 파일 경로(최근 것부터). 아는 파일은 무엇이 안 되는지, 모르는 파일은 경로째.
+    영향 있는 것이 하나라도 있으면 '문제' — 그 기능이 지금 이 PC 에서 멈춰 있다."""
+    if not n:
+        return '정상', '0건'
+    if not paths:
+        return '확인', f'{n}건 · 파일 경로를 못 읽음'
+    seen, parts, hurt = set(), [], False
+    for p in paths:
+        hit = next((k for k in KNOWN_BLOCKED if re.search(k[0], p, re.I)), None)
+        key = hit[1] if hit else p
+        if key in seen:
+            continue
+        seen.add(key)
+        hurt |= bool(hit and hit[2]) or not hit
+        name = re.split(r'[\\/]', p)[-1]
+        parts.append(f'{name}: {hit[1]}' if hit else p)
+    more = f' 등 {len(parts)}종' if len(parts) > 5 else ''
+    return ('문제' if any(k[2] and k[1] in seen for k in KNOWN_BLOCKED) else '확인'), f'{n}건 · ' + ' / '.join(parts[:5]) + more
 
 
 def python_and_keys():
