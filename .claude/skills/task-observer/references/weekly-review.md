@@ -675,7 +675,14 @@ classify it as already-applied / partially-applied / outstanding — an
 already-applied observation over a section that has since been refined
 regresses the skill in the name of improving it. Mark already-applied
 entries `actioned` with a resolution noting that a prior session applied
-them, and leave the section alone. Then
+them, and leave the section alone. **Truth check, after the presence
+check:** a Suggested improvement records what was seen and also what was
+guessed. Any tool or API behaviour it asserts that its own Issue did not
+demonstrate is run once — the smallest probe — before it is written into a
+skill; a claim that cannot be probed goes in marked unverified, or stays
+out. (Observed: a suggestion that a media-emulation override could be
+cleared with a null value was false when probed; copied as written it
+would have shipped a method that does nothing.) Then
 produce an updated SKILL.md: integrate insights into the sections where
 they belong (never append an observations list at the bottom); preserve
 structure, voice, and attribution; place new rules where they logically

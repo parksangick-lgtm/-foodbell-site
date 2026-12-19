@@ -217,7 +217,7 @@ that is itself a subagent passes them up the same way).
      esac
    else echo "no upstream — ahead/behind unknown"; fi
    d="$g/observation-log"; fl="$d/archive/.id-floor"   # id clash check: active + archive prefixes, and the floor
-   ids=$(ls "$d" "$d/archive" 2>/dev/null | grep -oE '^[0-9]+' | awk '{print $1 + 0}' | sort -n)   # +0 drops the zero padding
+   ids=$(ls "$d" "$d/archive" 2>/dev/null | grep -oE '^[0-9]+' | sed 's/^0*\([0-9]\)/\1/' | sort -n)   # strips the zero padding; no dollar-digit here: a skill body's $N is an argument slot
    n=$(find "[ABSOLUTE PATH]/skill-observations/observation-log" "[ABSOLUTE PATH]/skill-observations/observation-log/archive" -maxdepth 1 -name '[0-9]*.md' | wc -l | tr -d ' ')   # literal paths, the same two directories the id snippet reads: independent of $ids
    dup=$(printf '%s\n' "$ids" | uniq -d | xargs); top=$(printf '%s\n' "$ids" | tail -1)
    k=$(grep -c '' "$fl" 2>/dev/null); v=$(cat "$fl" 2>/dev/null | tr -d '\r' | xargs)

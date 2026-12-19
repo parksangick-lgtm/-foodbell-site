@@ -408,6 +408,15 @@ patterns before committing — a scan, not a reminder.
 
 ## Editing skills — always start from the live file
 
+**A SKILL.md body is a template, not a verbatim file.** Where the harness
+fills argument placeholders (`$0`–`$9`, `$ARGUMENTS`) from the text a skill
+is invoked with, a code line in SKILL.md that uses them — an awk field
+like `$1`, a shell positional — arrives rewritten whenever the skill is
+called with arguments, and fails on arrival though it is correct on disk.
+Keep dollar-digit out of SKILL.md code, or move such code into a script or
+reference file, which is read verbatim. (Observed: an id check arrived with
+`$1` replaced by the second word of the invocation text and could not run.)
+
 1. The live file is the authoritative source: in Claude Code,
    `~/.claude/skills/{skill}/SKILL.md`; in Cowork, a read-only mount at
    `.claude/skills/{skill}/SKILL.md` (writes fail with EROFS by design).

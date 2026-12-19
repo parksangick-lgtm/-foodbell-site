@@ -32,6 +32,8 @@ description: 윈도우 PC 에 Flutter 개발 환경을 처음 세팅하고 안�
 6. **버전 확인 → 패키지 설치 → 에뮬레이터 만들기**: 아래 "버전 읽기"로 숫자를 확인해 `scripts/sdk-tools.bat` 위쪽
    `API`·`NDK` 값과 맞춘 뒤(다르면 스크래치패드에 사본을 만들어 고친다) `sdk-tools.bat check` → `install` → `avd`.
 7. **실행**: 에뮬레이터를 켜고 부팅 완료를 **기기를 지정해** 확인 → `flutter run -d emulator-5554` → screencap 으로 눈 확인.
+   클로드가 켜는 에뮬레이터는 **백그라운드 작업**으로 띄우고 `-no-window` 를 붙인다 — 한 명령 안에서 `nohup … &` 로 켠 것은
+   다음 명령 때 사라져 있었고, 창이 있는 것은 시험 도중 닫힌 적이 있다(2026-12-18, 기록장 #215).
 8. **마무리**: `flutter doctor` 결과와 함께 "끝난 것 / 사용자가 직접 할 것"을 정리하고,
    `C:\dev\my_app\docs\new-pc-setup-prompt.md` 의 "세팅 완료한 PC" 줄에 이 PC 를 체크한다.
    그리고 이 PC 의 `~/.claude/settings.json` 에 `git-auto-sync` 훅이 있는지 본다 — 없으면
@@ -80,6 +82,16 @@ Flutter 를 올렸으면 숫자가 바뀔 수 있다. 첫 빌드가 다른 버�
     `GRPC_DEFAULT_SSL_ROOTS_FILE_PATH` 로 (푸드벨 저장소의 `tools/sije_web/fsdb.py` 가 이렇게 한다).
     Java·Gradle(sdkmanager 내려받기)은 `-Djavax.net.ssl.trustStoreType=Windows-ROOT` 가 같은 해법일 **것으로 보지만
     아직 시험해 보지 않았다** — 쓰게 되면 결과를 여기 고쳐 적는다.
+11. **릴리스 APK 는 이름(글자)으로만 부르는 그림 · 소리를 지운다.** 알림 아이콘 `drawable/ic_notification.xml` 을 Dart 에서
+    글자로만 불렀더니 릴리스 빌드의 리소스 줄이기가 지웠다 → 알림 플러그인 `initialize()` 가 `PlatformException(invalid_icon)`
+    으로 멈추고 그 뒤의 권한 요청도 안 돌아, 알람 시간이 와도 아무것도 안 떴다. `flutter analyze` · 위젯 시험(가짜 알람) ·
+    `flutter build apk --release` 는 모두 통과였다.
+    → 이름으로 부르는 리소스는 `android/app/src/main/res/raw/keep.xml` 에 적어 둔다:
+    `<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_notification" />`.
+    → 넘겨줄 **릴리스 파일 그대로** 에뮬레이터에 깔아 시험한다(debug 만으로는 모른다). 플러그인이 아무것도 안 하면
+    `adb -s <serial> logcat` 에서 `E flutter` 줄부터 읽는다.
+    → 알림 시험은 앱 데이터와 남은 알림을 지우고 앱 프로세스가 없는 것을 확인한 뒤 시작하고, 됐는지는 **앱이 스스로 남긴
+    기록**으로 판단한다 — 지난 시험의 알림이 남아 있어 "0초 만에 떴다"로 잘못 읽었다(2026-12-18, 기록장 #215).
 
 ## 실행은 사용자 터미널에서
 
@@ -102,6 +114,7 @@ Flutter 를 올렸으면 숫자가 바뀔 수 있다. 첫 빌드가 다른 버�
 
 - [ ] screencap 사진에 카운터 앱이 보였다(명령 성공 메시지만으로 "됐다"고 하지 않는다)
 - [ ] 모든 adb·flutter 명령에 기기를 지정했다
+- [ ] 릴리스 APK 를 넘긴다면 그 파일을 에뮬레이터에 깔아 돌려 봤다(막힌 곳 11)
 - [ ] PATH 를 바꿨다면 `add-user-path.ps1` 로, 백업 경로를 사용자에게 알렸다
 - [ ] `new-pc-setup-prompt.md` 의 완료 표에 이 PC 를 적었다
 - [ ] 새로 막힌 곳이 있었으면 위 "막힌 곳"에 추가할 관찰로 기록했다

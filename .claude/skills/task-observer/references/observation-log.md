@@ -323,22 +323,28 @@ use, while the true maximum, sitting in the archive, was twenty higher.)
 **Recovering from a collision.** Two files sharing an id is harmless —
 distinct files, nothing lost — but should be fixed on discovery rather
 than left for a review to notice: derive a correct id with the snippet,
-`mv` the newer file to that prefix, and edit its `id:` frontmatter field
-to match. Both are ordinary single-file operations; no other entry is
-touched.
+`mv` the newer file (the unpushed one, if only one is) to that prefix,
+and edit its `id:` frontmatter field to match. Both are ordinary
+single-file operations; no other entry is touched.
 
 When the clash comes from two machines that were apart — Session Start
 step 1 prints `ID CLASH` or `ID FLOOR BROKEN`, usually after a merge —
 the machine that merges renumbers, before anyone writes a new
 observation:
 
-1. Of each pair, the file committed later moves. `git log --diff-filter=A
-   --format='%ci %h' -- <file>` on both shows which.
+1. Of each pair, the file that is not on the upstream yet moves — the
+   published one may already be cited elsewhere and sits in other
+   clones. `git ls-tree -r --name-only @{u} -- <file>` prints the name
+   only for a published file. Only when both are published does the file
+   committed later move; `git log --diff-filter=A --format='%ci %h' --
+   <file>` on both shows which. Apply the same test to every pair, so one
+   machine's unpushed files move together instead of being split by date.
 2. Its new id is the floor plus one, the floor being the largest of every
    file prefix and every number in `.id-floor`. `mv` it to that prefix and
    edit its `id:` line to match.
 3. Fix the mentions of the old number that mean the moved file — the ones
-   its machine wrote — and leave the rest, which mean the file that kept
+   its machine wrote; when the moved file was never published there are
+   usually none — and leave the rest, which mean the file that kept
    the number. `grep -rn '#<old id>'` over the workspace finds them (the
    trace log, handoff notes, memory), and `git log -S'#<old id>'` shows
    which commit, and so which machine, wrote each.
