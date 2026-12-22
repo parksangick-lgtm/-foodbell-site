@@ -9,9 +9,9 @@ argument-hint: "What will the next session be used for?"
      그리고 "작업 폴더" 문단 (2026-10-20 추가).
      그리고 2026-10-21: disable-model-invocation 줄을 지우고 설명 끝에 한국어 요청 예를 붙였다(말로 불러도 돌게).
      그리고 2026-10-28: "Any command this doc tells the next session to run" 문단 — 넘길 명령은 먼저 돌려 보고, 다른 PC 할 일은 맞춤 스크립트부터 본다.
-     C:\dev\vibe-study 는 비공개 저장소이고 사용자 설정 훅이 세 PC 사이에서 자동으로 맞춘다. -->
+     C:\dev\vibe-study 는 비공개 저장소이고 사용자 설정 훅이 네 PC 사이에서 자동으로 맞춘다. -->
 
-Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to `C:\dev\vibe-study\handoff\` as `YYYY-MM-DD-HHMM-<short-topic>.md` (shared across the user's three PCs by auto-sync; private repo) - not the current workspace, which is published.
+Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to `C:\dev\vibe-study\handoff\` as `YYYY-MM-DD-HHMM-<short-topic>.md` (shared across the user's four PCs by auto-sync; private repo) - not the current workspace, which is published.
 
 Include a "suggested skills" section in the document, naming which skills the next agent should call the Skill tool for.
 

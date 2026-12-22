@@ -1,6 +1,6 @@
 ---
 name: flutter-windows-setup
-description: 윈도우 PC 에 Flutter 개발 환경을 처음 세팅하고 안드로이드 에뮬레이터에서 my_app 을 처음 실행(flutter run)하기까지의 절차. 사무실·집·노트북 세 PC 가 같은 앱을 쓰므로 PC 마다 반복된다. "이 PC 에 플러터 세팅해줘", "새 PC 에 플러터", "노트북에 my_app 실행", "에뮬레이터 만들어줘", "flutter run 이 안 된다", "NDK 설치 실패", "JAVA_HOME is not set", "sdkmanager 패키지를 못 찾는다" 같은 말이 나올 때 쓴다. Windows Flutter + Android toolchain first-run setup.
+description: 윈도우 PC 에 Flutter 개발 환경을 처음 세팅하고 안드로이드 에뮬레이터에서 my_app 을 처음 실행(flutter run)하기까지의 절차. 사무실·집·노트북·미니PC 네 PC 가 같은 앱을 쓰므로 PC 마다 반복된다. "이 PC 에 플러터 세팅해줘", "새 PC 에 플러터", "노트북에 my_app 실행", "에뮬레이터 만들어줘", "flutter run 이 안 된다", "NDK 설치 실패", "JAVA_HOME is not set", "sdkmanager 패키지를 못 찾는다" 같은 말이 나올 때 쓴다. Windows Flutter + Android toolchain first-run setup.
 ---
 
 # 윈도우 Flutter 첫 세팅 — 내부용 스킬
@@ -37,7 +37,7 @@ description: 윈도우 PC 에 Flutter 개발 환경을 처음 세팅하고 안�
 8. **마무리**: `flutter doctor` 결과와 함께 "끝난 것 / 사용자가 직접 할 것"을 정리하고,
    `C:\dev\my_app\docs\new-pc-setup-prompt.md` 의 "세팅 완료한 PC" 줄에 이 PC 를 체크한다.
    그리고 이 PC 의 `~/.claude/settings.json` 에 `git-auto-sync` 훅이 있는지 본다 — 없으면
-   `C:\dev\vibe-study\tools\자동저장-설치.ps1` 실행을 제안한다(my_app 변경이 세 PC 사이를 오가는 길이다).
+   `C:\dev\vibe-study\tools\자동저장-설치.ps1` 실행을 제안한다(my_app 변경이 네 PC 사이를 오가는 길이다).
 
 ### 버전 읽기 — 짐작하지 말고 Flutter 가 쓰는 값을 읽는다
 
