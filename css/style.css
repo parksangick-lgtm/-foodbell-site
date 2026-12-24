@@ -201,7 +201,8 @@ main:focus:not(:focus-visible) { outline: none; }
   align-items: center;
   gap: var(--space-2);
   font-weight: var(--weight-bold);
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
+  line-height: 1.2; /* 글자를 키워도 휴대폰 헤더 높이(72px)는 그대로 */
   margin-right: auto;
   /* 누르는 자리 44px — 위아래 -2.5px 로 헤더 높이(72px)는 그대로 (예전 로고 높이 39px) */
   min-height: 44px;
@@ -209,6 +210,7 @@ main:focus:not(:focus-visible) { outline: none; }
   margin-bottom: -2.5px;
 }
 .logo__mark { color: var(--color-gold); display: inline-flex; }
+.logo__mark svg { width: 32px; height: 32px; }
 .logo__text { color: var(--color-primary); }
 .logo__text em { font-style: normal; color: inherit; font-weight: inherit; }
 
@@ -224,6 +226,12 @@ main:focus:not(:focus-visible) { outline: none; }
   padding: 8px 4px;
 }
 .nav__link:hover { color: var(--color-primary); }
+/* PC 는 맨 위 줄을 한 단계씩 더 크게 (2026-12-25 사장님). 그보다 좁으면 메뉴와 전화가 한 줄에 안 들어간다 */
+@media (min-width: 1181px) {
+  .logo { font-size: var(--text-3xl); }
+  .nav__link { font-size: var(--text-lg); }
+  .header__cta { font-size: var(--text-2xl); }
+}
 
 /* 누르는 자리는 44px(휴대폰 최소 기준), 줄 길이는 예전 22px 그대로
    (예전엔 버튼 기본 안쪽 여백 때문에 34px 상자 안에서 줄이 22px 이었다).
