@@ -294,6 +294,33 @@ def claude_tools():
         row('클로드', '플러그인 설치 목록', '확인', f'이 PC 에만 켜져 있고 플러그인-설치.ps1 에 없음: {", ".join(off_list)} — 다른 PC 에는 안 깔림')
 
 
+def memory_row(raw):
+    """지난 대화 찾기(episodic-memory)의 기록 파일 → (상태, 설명). 도구는 붙어 있는데 찾을 때마다 실패한 적이 있어(기록장 #238)
+    마지막으로 끝난 실행이 무엇을 남겼는지 읽는다. 옛 실행의 실패는 보지 않는다 — 고친 뒤에도 기록에는 남는다."""
+    runs = [r for r in raw.decode('utf-8', 'replace').split('Syncing conversations...')[1:]
+            if 'Sync complete' in r or 'Semantic indexing skipped' in r]
+    if not runs:
+        return '확인', '기록에서 끝난 실행을 못 찾음 — 한 번도 안 돌았거나 기록 모양이 바뀐 듯'
+    bad = re.search(r'Semantic indexing skipped[^\r\n]*', runs[-1])
+    if bad:
+        return '문제', f'지난 대화 찾기가 안 됨 — {bad.group(0)[:200]} (푸는 법: 기억 episodic-memory-windows-deps.md)'
+    return '정상', f'마지막 실행에 찾기 오류 없음 (기록 속 실행 {len(runs)}번)'
+
+
+def locale_row(name):
+    """시스템 언어 → (상태, 설명). 한국어가 아니면 창을 거친 한글이 ?? 로 와서 설치 · 맞춤 도구의 '완료' 를 못 믿는다 (기록장 #209)."""
+    if name == 'ko-KR':
+        return '정상', name
+    return '확인', f'{name or "못 읽음"} — 한국어(ko-KR)가 아니면 한글 결과가 ?? 로 깨져 설치 · 맞춤 도구의 "완료" 를 믿을 수 없음'
+
+
+def memory_and_locale():
+    log = HOME / '.config' / 'superpowers' / 'logs' / 'episodic-memory.log'
+    row('클로드', '지난 대화 찾기', *(memory_row(log.read_bytes()) if log.exists() else ('확인', f'기록 파일 없음: {log}')))
+    names = ps_json('Get-WinSystemLocale | Select-Object Name')
+    row('PC', '시스템 언어', *locale_row(names[0].get('Name') if names else ''))
+
+
 # ---------------------------------------------------------------- 3. 파이썬 · 열쇠 · 도구
 # fitz(pymupdf)는 안쪽 부품 _mupdf.pyd 가 막혀도 'No module named mupdf' 로만 보인다 — pymupdf 가 첫 오류를 삼키고 다른 길로
 # 다시 불러 보기 때문. 그래서 그 .pyd 를 직접 열어 진짜 오류(스마트 앱 컨트롤이면 정책 문구)를 받는다 (기록장 #101).
@@ -761,7 +788,7 @@ def main():
     ap.add_argument('--tests', action='store_true', help='시험 전체도 돌린다 (15분쯤)')
     a = ap.parse_args()
     t0 = time.time()
-    steps = [pc_and_repos, claude_setup, claude_tools, python_and_keys, desktop, site, office, shutdowns, battery, remote_and_link, rules] + ([tests] if a.tests else [])
+    steps = [pc_and_repos, claude_setup, claude_tools, memory_and_locale, python_and_keys, desktop, site, office, shutdowns, battery, remote_and_link, rules] + ([tests] if a.tests else [])
     for step in steps:
         try:
             step()

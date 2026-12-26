@@ -314,6 +314,29 @@ def test_sync_stamp_ok_or_old():   # 대조
     assert pc.sync_row(b'v1 6ce837f bb77fb6 d720322', 5 * 86400)[0] == '확인'
 
 
+# 기록장 #238 — 도구는 붙어 있는데 찾기가 안 되는 것을 기록 파일의 마지막 실행으로 안다
+OK_RUN = b'Syncing conversations...\n  Indexed: 3\n\xe2\x9c\x85 Sync complete!\n'
+BAD_RUN = ('Syncing conversations...\n  Errors: 1\n    Semantic indexing skipped — embedding backend unavailable: '
+           "Cannot find package 'onnxruntime-common'\n✅ Sync complete!\n").encode()
+
+
+def test_memory_search_broken_in_last_run_is_problem():
+    state, why = pc.memory_row(OK_RUN + b'\0\0' + BAD_RUN)
+    assert state == '문제' and 'onnxruntime-common' in why
+
+
+def test_memory_search_ok_or_fixed_or_unknown():   # 대조 — 고친 뒤 · 아직 도는 실행 · 모르는 모양
+    assert pc.memory_row(OK_RUN)[0] == '정상'
+    assert pc.memory_row(BAD_RUN + OK_RUN)[0] == '정상'
+    assert pc.memory_row(BAD_RUN + b'Syncing conversations...\n')[0] == '문제'
+    assert pc.memory_row(b'')[0] == '확인'
+
+
+def test_system_locale():
+    assert pc.locale_row('ko-KR')[0] == '정상'
+    assert pc.locale_row('en-US')[0] == '확인' and pc.locale_row('')[0] == '확인'
+
+
 # 노트북 12-26 배터리 기록 그대로 — 꽂힌 채 2시간 22분에 54,162 mWh 줄고, 그 뒤에는 찼다
 def test_battery_draining_while_plugged_is_check():
     state, why = pc.battery_row([('2026-12-26T08:24:13', 8555, True, 54162), ('2026-12-26T11:15:35', 7486, True, -51307)], 72004)

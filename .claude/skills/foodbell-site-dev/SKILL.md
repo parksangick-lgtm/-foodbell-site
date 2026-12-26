@@ -879,10 +879,17 @@ vibe-study 줄의 `정상 … · 이 대화가 쓴 기록 N개(답이 끝나면 
 다른 도구의 화면 글을 읽는 줄을 고쳤으면 **PowerShell 과 Git Bash 양쪽에서** 한 번씩 돌린다 — 같은 `claude.exe` 가 부른 창에 따라
 `❯`/`>` · `✔`/`√` 를 바꿔 찍어, 플러그인 38개가 켜진 PC 에서 '켜짐 0 · 꺼짐 0 정상' 이 나왔다(2026-12-13, 기록장 #203). 0 · 빈 목록이 나올 수 있는
 줄은 다른 길로 센 수와 대 보는 대조를 같이 둔다(지금 플러그인 줄: `Status:` 줄 수 · `installed_plugins.json`).
-**'안 잼'(not checked)은 통과가 아니다** — MCP 줄의 '안 잼' 은 하나씩 이 대화에 그 도구가 붙었는지(대화 시작 때 `CONNECTION_CLOSED` 였는지) 보고,
-모르면 '모름' 으로 알린다. 노트북 12-16 '문제 0' 에서 blender 가 정말 안 켜졌다 — uvx 가 백신(Avast)이 다시 서명한 인증서를 거절했다.
+**'안 잼'(not checked)은 통과가 아니다. 붙어 있는 것도 통과가 아니다** — MCP 줄의 '안 잼' 은 서버마다 해 없는 읽기 하나를 실제로 불러 본다
+(붙어 있는데 부를 때마다 실패한 적이 있다, 기록장 #238): episodic-memory `search`(limit 3) · youtube-transcript `get_available_languages` ·
+playwright `browser_tabs` 목록 · aside `browser_profiles` · excel `list_workbooks`(`directory` 에 절대 경로) · solapi `get_mcp_policy` ·
+mobile-mcp 기기 목록 · blender `get_addon_status`. 고장이 아닌 답: mobile 이 빈 목록(휴대폰 안 꽂음), blender 가 연결 못 함(블렌더 꺼짐),
+solapi `configure_list` 의 JSON 오류(열쇠는 사무실 PC 에만). 도구가 이 대화에 아예 없으면 등록된 명령을 손으로 한 번 켜 도구 목록을 읽는다 —
+서버 고장과 '이 대화가 안 붙인 것' 이 갈린다. 그래도 모르면 '모름' 으로 알린다. 노트북 12-16 '문제 0' 에서 blender 가 정말 안 켜졌다 — uvx 가 백신(Avast)이 다시 서명한 인증서를 거절했다.
 지금은 uvx 로 켜는 MCP 가 안 붙었을 때 같은 처지를 재어 'UV_SYSTEM_CERTS' 를 알려 준다. 사용자 환경 변수를 넣는 것은 사장님이 정한다(기록장 #208).
-**시스템 언어가 한국어가 아닌 PC**(`Get-WinSystemLocale` 이 `ko-KR` 아님 — 새 미니 PC 는 en-US)에서는 창을 거친 한글이 `??` 로 와서,
+`[클로드] 지난 대화 찾기` 줄은 그 도구가 남긴 마지막 실행 기록을 읽는다(2026-12-27) — '문제' 면 붙어 있어도 찾기가 안 된다. 푸는 법은 기억
+`episodic-memory-windows-deps.md`.
+**다른 PC 이야기를 하기 전에** `C:/dev/vibe-study/handoff/pc-status/<PC이름>.txt` 첫 줄의 시각부터 읽는다. 파일이 없거나 며칠 지났으면 '확인 못 함' 이다(기록장 #251).
+**시스템 언어가 한국어가 아닌 PC**(`[PC] 시스템 언어` 줄이 '확인' — 새 미니 PC 는 en-US)에서는 창을 거친 한글이 `??` 로 와서,
 한글 낱말(`[실패]` · `연결:`)을 찾아 판정하는 설치 · 맞춤 도구가 아무것도 못 찾고 '완료' 를 낸다. 그런 PC 에서는 그 '완료' 를 믿지 않고
 `claude mcp list` 등으로 하나씩 직접 본다(2026-12-16, 기록장 #209).
 MCP 줄이 `0/N` 이면 먼저 `claude mcp list` 를 손으로 본다. `claude` 가 PATH 에 없는 PC(노트북 — PowerShell · Git Bash 둘 다)에서는
