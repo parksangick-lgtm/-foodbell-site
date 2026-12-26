@@ -18,11 +18,13 @@ import shutil
 import ssl
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import winreg
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -102,7 +104,10 @@ def pull_blocked(out, incoming):
 
 def pc_and_repos():
     row('PC', '이름', '정상', f"{os.environ.get('COMPUTERNAME')} · 커밋 이름 {git(REPO, 'config', 'user.name')[1].strip()}")
-    dirs = [REPO] + sorted(p for p in DEV.iterdir() if p.is_dir())
+    dirs = [REPO]
+    for p in sorted(p for p in DEV.iterdir() if p.is_dir()):
+        inner = [] if (p / '.git').exists() else sorted(q for q in p.iterdir() if (q / '.git').exists())
+        dirs += inner or [p]   # expo 처럼 저장소를 모아 둔 폴더는 그 안의 저장소를 본다
     for d in dirs:
         if not (d / '.git').exists():
             row('저장소', d.name, '확인', 'git 저장소가 아님 — 자동 저장으로 다른 PC 에 안 따라감')
@@ -131,6 +136,8 @@ def claude_setup():
     master = DEV / 'vibe-study' / 'tools' / 'claude-global' / 'CLAUDE.md'
     same = master.exists() and (CLAUDE / 'CLAUDE.md').read_bytes() == master.read_bytes()
     row('클로드', '전역 CLAUDE.md = 원본', '정상' if same else '확인', '' if same else '다름 — 대화를 두 번 열면 pc-sync 가 맞춘다')
+    stamp = CLAUDE / 'pc-sync.stamp'
+    row('클로드', '네 PC 맞춤이 끝까지 되나', *sync_row(stamp.read_bytes() if stamp.exists() else b'', time.time() - stamp.stat().st_mtime if stamp.exists() else 0))
     mem = os.path.realpath(CLAUDE / 'projects' / 'c--galleypark' / 'memory')
     row('클로드', '기억 연결', '정상' if 'vibe-study' in mem else '문제', mem)
     old = [p.name for p in (CLAUDE / 'skill-observations', CLAUDE / 'task-observer-workspace') if p.exists()]
@@ -154,6 +161,14 @@ def claude_setup():
             else:
                 same += 1
     row('클로드', '스킬 설치본 = 원본(세 곳)', '확인' if bad else '정상', f'같음 {same}개' + (f' · {"; ".join(bad)}' if bad else ''))
+
+
+def sync_row(raw, age):
+    """(상태, 설명). raw = 맞춤이 끝까지 됐을 때만 적는 표시(pc-sync.stamp), age = 적은 지 몇 초.
+    노트북 12-23 ~ 27: 갑자기 꺼져 표시가 빈 글자(0)로 차고 맞춤이 대화마다 '일부 실패' 였는데, 점검은 나흘 동안 '정상' 이었다."""
+    if not raw.strip(b'\0 \r\n'):
+        return '문제', '맞춤 표시가 비었거나 깨짐 — 대화를 새로 열어도 그대로면 pc-sync.sh pull 을 돌려 실패한 단계를 볼 것'
+    return ('확인' if age > 3 * 86400 else '정상'), f'마지막으로 끝까지 된 때 {age / 3600:.0f}시간 전' + (' — 사흘 넘음, 대화 시작 알림에 "일부 실패" 가 있는지 볼 것' if age > 3 * 86400 else '')
 
 
 def mcp_name(line):
@@ -394,7 +409,8 @@ def desktop():
     items = ps_json("$d=[Environment]::GetFolderPath('Desktop'); $sh=New-Object -ComObject WScript.Shell; "
                     "Get-ChildItem -Path $d -Recurse -Depth 1 -Include *.lnk,*.url | ForEach-Object { if ($_.Extension -eq '.lnk') { "
                     "$l=$sh.CreateShortcut($_.FullName); [pscustomobject]@{n=$_.FullName.Substring($d.Length); "
-                    "ok=[bool]($l.TargetPath -and (Test-Path -LiteralPath $l.TargetPath))} } else { [pscustomobject]@{n=$_.FullName.Substring($d.Length); ok=$true} } }")
+                    "ok=[bool]($(if ($l.TargetPath) { Test-Path -LiteralPath $l.TargetPath } else { "
+                    "$f=(New-Object -ComObject Shell.Application).Namespace($_.DirectoryName).ParseName($_.Name); $f -and $f.GetLink.Target.Path }))} } else { [pscustomobject]@{n=$_.FullName.Substring($d.Length); ok=$true} } }")
     food = [i['n'][len('\\푸드벨\\'):] for i in items if i['n'].startswith('\\푸드벨\\')]
     broken = [i['n'] for i in items if not i['ok']]
     script = (REPO / '바탕화면-바로가기.ps1').read_text(encoding='utf-8-sig')
@@ -591,6 +607,34 @@ def remote_and_link():
     row('PC', '랜선 끊김(24시간)', *link_row(got[0] if got else None, datetime.datetime.now(datetime.timezone.utc)))
 
 
+def battery_row(entries, full):
+    """(상태, 설명). entries = [(시각, 초, 전원 꽂힘, 줄어든 mWh)], full = 가득 찼을 때 mWh.
+    꽂힌 채 30분 넘게 켜져 있었는데 10% 넘게 줄면 충전기가 약하거나 헐거운 것 — 윈도우의 '충전 중' 표시는 줄고 있을 때도 켜져 있었다(노트북 12-23 · 12-26)."""
+    bad = [(t, s, d) for t, s, ac, d in entries if ac and s >= 1800 and d >= full * 0.1]
+    if not bad:
+        return '정상', '꽂힌 채로 줄어든 적 없음'
+    t, s, d = bad[-1]
+    return '확인', f'3일 안 {len(bad)}번 꽂힌 채로 줄어듦 — 마지막 {t[5:16].replace("T", " ")} 부터 {s / 60:.0f}분에 {d / full:.0%} — 충전기 · 꽂은 자리 확인'
+
+
+def battery():
+    f = Path(tempfile.gettempdir()) / f'pc-check-battery-{os.getpid()}.xml'
+    run(['powercfg', '/batteryreport', '/xml', '/duration', '3', '/output', str(f)], timeout=60)
+    if not f.exists():
+        return   # 배터리 없는 PC
+    try:
+        root = ET.fromstring(f.read_bytes())
+    finally:
+        f.unlink()
+    tag = lambda n: [e for e in root.iter() if e.tag.split('}')[-1] == n]
+    full = sum(int(c.text) for b in tag('Battery') for c in b if c.tag.split('}')[-1] == 'FullChargeCapacity')   # 같은 이름이 지난 기록 칸에도 있어 배터리 칸 것만
+    if not full:
+        return
+    use = [(e.get('LocalTimestamp'), int(e.get('Duration')) / 1e7, e.get('Ac') == '1', int(e.get('Discharge') or 0))
+           for e in tag('UsageEntry') if e.get('EntryType') == 'Active']
+    row('PC', '배터리(꽂힌 채 줄었나, 3일)', *battery_row(use, full))
+
+
 def office():
     state = Path(os.environ.get('LOCALAPPDATA', '')) / 'foodbell-sije' / 'state-sije-admin.json'
     if not state.exists():
@@ -717,7 +761,7 @@ def main():
     ap.add_argument('--tests', action='store_true', help='시험 전체도 돌린다 (15분쯤)')
     a = ap.parse_args()
     t0 = time.time()
-    steps = [pc_and_repos, claude_setup, claude_tools, python_and_keys, desktop, site, office, shutdowns, remote_and_link, rules] + ([tests] if a.tests else [])
+    steps = [pc_and_repos, claude_setup, claude_tools, python_and_keys, desktop, site, office, shutdowns, battery, remote_and_link, rules] + ([tests] if a.tests else [])
     for step in steps:
         try:
             step()

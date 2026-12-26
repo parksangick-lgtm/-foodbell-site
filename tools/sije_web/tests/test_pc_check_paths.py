@@ -301,3 +301,25 @@ def test_dirty_file_also_incoming_blocks_pull():
 
 def test_dirty_file_not_incoming_does_not_block():   # 대조
     assert pc.pull_blocked(' M handoff/진행중.md\n', ['tools/a.py']) == []
+
+
+# 2026-12-27 노트북 — 갑자기 꺼져 맞춤 표시가 빈 글자 26개로 찬 것을 나흘 동안 몰랐다
+def test_broken_sync_stamp_is_problem():
+    assert pc.sync_row(b'\0' * 26, 3600)[0] == '문제'
+    assert pc.sync_row(b'', 0)[0] == '문제'
+
+
+def test_sync_stamp_ok_or_old():   # 대조
+    assert pc.sync_row(b'v1 6ce837f bb77fb6 d720322', 3600)[0] == '정상'
+    assert pc.sync_row(b'v1 6ce837f bb77fb6 d720322', 5 * 86400)[0] == '확인'
+
+
+# 노트북 12-26 배터리 기록 그대로 — 꽂힌 채 2시간 22분에 54,162 mWh 줄고, 그 뒤에는 찼다
+def test_battery_draining_while_plugged_is_check():
+    state, why = pc.battery_row([('2026-12-26T08:24:13', 8555, True, 54162), ('2026-12-26T11:15:35', 7486, True, -51307)], 72004)
+    assert state == '확인' and '12-26 08:24' in why
+
+
+def test_battery_normal_use_is_ok():   # 대조 — 뽑고 쓴 것 · 짧은 것 · 차는 것
+    assert pc.battery_row([('2026-12-26T10:46:48', 8000, False, 30000), ('2026-12-26T10:50:38', 779, True, 9247),
+                           ('2026-12-26T11:15:35', 7486, True, -51307)], 72004)[0] == '정상'
